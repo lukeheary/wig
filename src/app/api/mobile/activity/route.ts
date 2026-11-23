@@ -22,6 +22,7 @@ import {
   resolveMobileEventEditPermissions,
 } from "@/app/api/mobile/event-edit-permissions";
 import { createMobileMetroResolver } from "@/app/api/mobile/metro";
+import { recentUpcomingActivities, upcomingActivities } from "@/server/utils/upcoming-activity";
 
 const VISIBLE_ACTIVITY_TYPES = new Set([
   "rsvp_going",
@@ -55,7 +56,8 @@ async function currentMobileUserId() {
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const limitParam = Number(searchParams.get("limit") ?? "40");
+  const isHomePreview = searchParams.get("view") === "home";
+  const limitParam = Number(searchParams.get("limit") ?? (isHomePreview ? "3" : "40"));
   const limit = Number.isFinite(limitParam)
     ? Math.min(Math.max(limitParam, 1), 100)
     : 40;
@@ -197,7 +199,8 @@ export async function GET(request: Request) {
             sql`${userActivity.type} in ('rsvp_going', 'rsvp_interested', 'rsvp_not_going')`
           ), userActivity.actorUserId),
           orderBy: [desc(userActivity.updatedAt), desc(userActivity.createdAt)],
-          limit: Math.min(limit * 4, 400),
+          // Use the same candidate window regardless of preview size.
+          limit: 400,
           with: {
             actor: true,
             event: {
@@ -452,6 +455,7 @@ export async function GET(request: Request) {
         "Someone";
 
       const event = mapEventCategoryData(activity.event);
+      const eventMetroArea = resolveMetroArea(event);
       const venue = event.venue;
       const currentUserRsvp = currentUserRsvpMap.get(event.id) ?? null;
 
@@ -485,6 +489,8 @@ export async function GET(request: Request) {
           address: event.address,
           city: event.city,
           state: event.state,
+          metroAreaCity: eventMetroArea?.city ?? null,
+          metroAreaState: eventMetroArea?.state ?? null,
           timeZone: event.timeZone,
           venueId: event.venueId,
           venueName: venue?.name ?? null,
@@ -671,13 +677,32 @@ export async function GET(request: Request) {
       (lhs, rhs) =>
         new Date(rhs.updatedAt ?? rhs.createdAt).getTime() -
         new Date(lhs.updatedAt ?? lhs.createdAt).getTime()
-    )
-    .slice(0, limit);
+    );
 
-  return NextResponse.json(await withScreenshotFriends({
+  const payload = await withScreenshotFriends({
     friendCount: friendIds.length,
     requestCount: requestCountRow?.count ?? 0,
     currentUserLocation,
     activities,
-  }, "activity"));
+  }, isHomePreview ? "home-activity" : "activity");
+  const upcoming = upcomingActivities<(typeof activities)[number]>(payload.activities);
+  if (isHomePreview) {
+    const requestedCity = searchParams.get("metroCity")?.trim();
+    const requestedState = searchParams.get("metroState")?.trim().toUpperCase();
+    const selectedMetro = requestedCity && requestedState
+      ? resolveMetroArea({ city: requestedCity, state: requestedState })
+      : currentUserLocation;
+    const preview = upcoming.filter((activity) => {
+      if (!activity.event || searchParams.get("metroScope") === "all") return true;
+      if (!selectedMetro) return false;
+      const metro = resolveMetroArea(activity.event);
+      return metro?.city === selectedMetro.city && metro?.state === selectedMetro.state;
+    });
+    return NextResponse.json({ ...payload, activities: recentUpcomingActivities(preview).slice(0, limit) });
+  }
+  return NextResponse.json({
+    ...payload,
+    activities: payload.activities.slice(0, limit),
+    upcomingActivities: upcoming.slice(0, limit),
+  });
 }

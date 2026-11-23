@@ -54,6 +54,7 @@ struct UserProfileResponse: Decodable, Sendable {
     let memberPlaceCount: Int?
     let memberPlaces: [UserPlaceMembership]?
     let friends: [FriendUserSummary]
+    let partner: FriendUserSummary?
     let promotingEvents: [EventFeedItem]?
     let upcomingEvents: [EventFeedItem]
     let pastEvents: [EventFeedItem]
@@ -66,6 +67,7 @@ struct UserProfileResponse: Decodable, Sendable {
         memberPlaceCount: Int? = nil,
         memberPlaces: [UserPlaceMembership]? = nil,
         friends: [FriendUserSummary],
+        partner: FriendUserSummary? = nil,
         promotingEvents: [EventFeedItem]? = nil,
         upcomingEvents: [EventFeedItem],
         pastEvents: [EventFeedItem]
@@ -77,6 +79,7 @@ struct UserProfileResponse: Decodable, Sendable {
         self.memberPlaceCount = memberPlaceCount
         self.memberPlaces = memberPlaces
         self.friends = friends
+        self.partner = partner
         self.promotingEvents = promotingEvents
         self.upcomingEvents = upcomingEvents
         self.pastEvents = pastEvents

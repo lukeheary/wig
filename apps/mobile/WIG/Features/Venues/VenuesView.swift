@@ -68,33 +68,17 @@ struct VenuesView: View {
     private var content: some View {
         switch viewModel.state {
         case .idle, .loading:
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
+            NativeLoadingView()
+                .overlay(alignment: .top) {
                     placeFilterBar
-                        .scrollingPillFade()
-                        .background {
-                            placesHeaderScrollMarker
-                        }
-
-                    NativeLoadingView()
-                        .frame(minHeight: 360)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 60)
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 60)
-                .padding(.bottom, 18)
-            }
-            .overlay(alignment: .top) {
-                placesTopNavigation(for: nil)
-                    .padding(.horizontal, 16)
-            }
-            .scrollIndicators(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .modifier(ScrollableHeaderFadeTrackingModifier(opacity: $headerOpacity))
-            .coordinateSpace(name: "places-scroll")
-            .onPreferenceChange(ScrollableHeaderMinYPreferenceKey.self) { minY in
-                headerOpacity = scrollableHeaderOpacity(for: minY)
-            }
-            .background(venuesBackground)
+                .overlay(alignment: .top) {
+                    placesTopNavigation(for: nil)
+                        .padding(.horizontal, 16)
+                }
+                .background(venuesBackground)
 
         case .failed(let message):
             ContentUnavailableView {

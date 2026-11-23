@@ -80,8 +80,7 @@ struct AddUserToPlaceView: View {
         ScrollView {
             LazyVStack(spacing: 2) {
                 if viewModel.isSearching {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
+                    NativeLoadingView(fillsAvailableSpace: false)
                         .padding(.top, 40)
                 } else if viewModel.searchResults.isEmpty && !viewModel.searchText.isEmpty {
                     ContentUnavailableView("No users found", systemImage: "person.slash")

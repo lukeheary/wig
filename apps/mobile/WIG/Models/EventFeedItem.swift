@@ -24,11 +24,18 @@ struct MobileEventReviewPrompt: Decodable, Hashable, Identifiable, Sendable {
     let venueName: String?
     let city: String
     let state: String
+    var timeZone: String? = nil
 
     enum CodingKeys: String, CodingKey {
-        case id, title, startAt, endAt, venueName, city, state
+        case id, title, startAt, endAt, venueName, city, state, timeZone
         case publicID = "publicId"
         case coverImageURL = "coverImageUrl"
+    }
+
+    var formattedCardStart: String {
+        let displayTimeZone = timeZone.flatMap { TimeZone(identifier: $0) }
+            ?? TimeZone.usStateFallback(for: state) ?? .current
+        return EventFeedItem.formattedCardStart(startAt, timeZone: displayTimeZone)
     }
 }
 
@@ -243,13 +250,17 @@ struct EventFeedItem: Codable, Identifiable, Hashable, Sendable {
     }
 
     var formattedCardStart: String {
+        Self.formattedCardStart(startAt, timeZone: displayTimeZone)
+    }
+
+    static func formattedCardStart(_ startAt: Date, timeZone: TimeZone) -> String {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = displayTimeZone
+        calendar.timeZone = timeZone
         let format = calendar.component(.minute, from: startAt) == 0
             ? "EEE, MMM d 'at' h a"
             : "EEE, MMM d 'at' h:mm a"
 
-        return formattedStart(format: format)
+        return formatter(format: format, timeZone: timeZone).string(from: startAt)
     }
 
     func formattedEnd(format: String) -> String? {

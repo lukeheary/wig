@@ -635,13 +635,15 @@ struct APIClient: Sendable {
     static func mobileSearch(
         query: String,
         limit: Int = 20,
-        includeCurrentUser: Bool = false
+        includeCurrentUser: Bool = false,
+        eventTimeFilter: SearchEventTimeFilter = .upcoming
     ) -> Endpoint<MobileSearchResponse> {
         Endpoint(
             path: "/api/mobile/search",
             queryItems: [
                 URLQueryItem(name: "query", value: query),
                 URLQueryItem(name: "limit", value: String(limit)),
+                URLQueryItem(name: "eventTime", value: eventTimeFilter.rawValue),
                 URLQueryItem(
                     name: "includeCurrentUser",
                     value: includeCurrentUser ? "true" : "false"
@@ -1767,6 +1769,30 @@ struct MobileOnboardingState: Decodable, Hashable, Sendable {
         case dateOfBirth
         case avatarImageURL = "avatarImageUrl"
         case debug
+    }
+}
+
+enum SearchEventTimeFilter: String, CaseIterable, Identifiable {
+    case all
+    case upcoming
+    case past
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .all: "All Events"
+        case .upcoming: "Upcoming Events"
+        case .past: "Past Events"
+        }
+    }
+
+    func matches(_ event: EventFeedItem) -> Bool {
+        switch self {
+        case .all: true
+        case .upcoming: !event.hasEnded
+        case .past: event.hasEnded
+        }
     }
 }
 

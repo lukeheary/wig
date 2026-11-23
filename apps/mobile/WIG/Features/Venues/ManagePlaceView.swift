@@ -428,11 +428,7 @@ struct ManagePlaceView: View {
     }
 
     private var loadingCard: some View {
-        HStack {
-            Spacer()
-            ProgressView()
-            Spacer()
-        }
+        NativeLoadingView(fillsAvailableSpace: false)
         .padding(32)
         .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }

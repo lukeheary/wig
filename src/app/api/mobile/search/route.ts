@@ -4,6 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import {
   and,
   asc,
+  desc,
   eq,
   gte,
   inArray,
@@ -33,6 +34,8 @@ import { goingRsvpCountsForEventIds } from "@/app/api/mobile/event-rsvp-counts";
 import { accentInsensitiveLike } from "@/server/db/search";
 import { createMobileMetroResolver } from "@/app/api/mobile/metro";
 import { blockedUserIdsFor } from "@/server/utils/user-blocks";
+import { eventTimeZone } from "@/lib/utils";
+import { eventSearchTimeCondition } from "@/server/utils/event-search-time";
 
 function searchQueryVariants(query: string) {
   const trimmed = query.trim();
@@ -79,6 +82,7 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const query = searchParams.get("query")?.trim() ?? "";
+    const eventTimeFilter = searchParams.get("eventTime");
     const queryVariants = searchQueryVariants(query);
     const userQueryVariants = [
       ...new Set(
@@ -102,15 +106,16 @@ export async function GET(request: Request) {
         userId
           ? db.query.users.findFirst({
               where: eq(users.id, userId),
-              columns: { city: true, state: true },
+              columns: { city: true, state: true, metroAreaId: true },
             })
           : db.query.users.findFirst({
               where: eq(users.isOnboarding, false),
               orderBy: [asc(users.createdAt)],
-              columns: { city: true, state: true },
+              columns: { city: true, state: true, metroAreaId: true },
             }),
         db
           .select({
+            id: metroAreas.id,
             name: metroAreas.name,
             state: metroAreas.state,
             latitude: metroAreas.latitude,
@@ -131,10 +136,18 @@ export async function GET(request: Request) {
       availableMetroAreas,
       cityCoordinates
     );
-    const currentMetroArea =
-      searchUser?.city && searchUser?.state
+    const savedMetroArea = availableMetroAreas.find((metro) => metro.id === searchUser?.metroAreaId);
+    const currentMetroArea = savedMetroArea
+      ? { city: savedMetroArea.name, state: savedMetroArea.state }
+      : searchUser?.city && searchUser?.state
         ? resolveMetroArea({ city: searchUser.city, state: searchUser.state })
         : null;
+    const now = new Date();
+    const timeCondition = eventSearchTimeCondition(
+      eventTimeFilter,
+      now,
+      eventTimeZone(undefined, currentMetroArea?.state) ?? "America/New_York"
+    );
     const isInCurrentMetroArea = (location: {
       city: string | null;
       state: string | null;
@@ -410,7 +423,7 @@ export async function GET(request: Request) {
             eq(events.visibility, "public"),
             await visibleEventSourceCondition(),
             eq(events.status, "active"),
-            gte(events.startAt, new Date()),
+            timeCondition,
             eq(events.state, currentMetroArea.state),
             or(
               ...queryVariants.flatMap((variant) => [
@@ -424,7 +437,9 @@ export async function GET(request: Request) {
               ])
             )
           ),
-          orderBy: [asc(events.startAt)],
+          orderBy: eventTimeFilter === "past"
+            ? [desc(events.startAt)]
+            : [sql`abs(extract(epoch from (${events.startAt} - ${now.toISOString()}::timestamp)))`],
           limit: 200,
           with: {
             venue: true,
@@ -447,10 +462,12 @@ export async function GET(request: Request) {
             eq(events.visibility, "public"),
             await visibleEventSourceCondition(),
             eq(events.status, "active"),
-            gte(events.startAt, new Date()),
+            timeCondition,
             eq(events.state, currentMetroArea.state)
           ),
-          orderBy: [sql`random()`],
+          orderBy: eventTimeFilter === "past"
+            ? [desc(events.startAt)]
+            : [sql`abs(extract(epoch from (${events.startAt} - ${now.toISOString()}::timestamp)))`],
           limit: 200,
           with: {
             venue: true,
@@ -477,7 +494,6 @@ export async function GET(request: Request) {
         ...suggestedPlaces.map((place) => place.id),
       ]),
     ];
-    const now = new Date();
 
     const [followedPlaceIds, venueCounts, organizerCounts, editPermissions] =
       await Promise.all([
@@ -704,8 +720,8 @@ export async function GET(request: Request) {
           city: mapped.city,
           state: mapped.state,
           timeZone: mapped.timeZone,
-          metroAreaCity: null,
-          metroAreaState: null,
+          metroAreaCity: resolveMetroArea(mapped)?.city ?? null,
+          metroAreaState: resolveMetroArea(mapped)?.state ?? null,
           venueId: mapped.venueId,
           venueName: mapped.venue?.name ?? null,
           venueSlug: mapped.venue?.slug ?? null,
@@ -762,8 +778,8 @@ export async function GET(request: Request) {
           city: mapped.city,
           state: mapped.state,
           timeZone: mapped.timeZone,
-          metroAreaCity: null,
-          metroAreaState: null,
+          metroAreaCity: resolveMetroArea(mapped)?.city ?? null,
+          metroAreaState: resolveMetroArea(mapped)?.state ?? null,
           venueId: mapped.venueId,
           venueName: mapped.venue?.name ?? null,
           venueSlug: mapped.venue?.slug ?? null,

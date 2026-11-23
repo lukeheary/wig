@@ -33,6 +33,7 @@ struct MainTabView: View {
     @State private var searchFilterTrigger = 0
     @State private var searchSourceTab: AppTab?
     @Namespace private var eventDetailTransitionNamespace
+    @State private var fallbackEventTransitionSourceID = UUID()
 
     private let floatingCreationButtonSize: CGFloat = 52
     private let floatingCreationButtonBottomPadding: CGFloat = 60
@@ -108,6 +109,19 @@ struct MainTabView: View {
                 "screen_class": "MainTabView",
             ])
         }
+        .background {
+            if #available(iOS 18.0, *) {
+                // Notifications and newly created events have no tapped card.
+                // Keep a source mounted so they get the same interactive dismissal.
+                Color.clear
+                    .matchedTransitionSource(
+                        id: fallbackEventTransitionSourceID,
+                        in: eventDetailTransitionNamespace
+                    )
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
         .fullScreenCover(item: $appSession.presentedEventDetail) { presentation in
             eventDetailOverlay(for: presentation)
         }
@@ -126,7 +140,7 @@ struct MainTabView: View {
         } ?? []
 
         Group {
-            if #available(iOS 18.0, *), let sourceID = presentation.transitionSourceID {
+            if #available(iOS 18.0, *) {
                 NavigationStack {
                     EventDetailView(
                         event: presentation.event,
@@ -135,7 +149,10 @@ struct MainTabView: View {
                     )
                 }
                 .navigationTransition(
-                    .zoom(sourceID: sourceID, in: eventDetailTransitionNamespace)
+                    .zoom(
+                        sourceID: presentation.transitionSourceID ?? fallbackEventTransitionSourceID,
+                        in: eventDetailTransitionNamespace
+                    )
                 )
             } else {
                 NavigationStack {

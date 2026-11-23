@@ -26,6 +26,7 @@ import {
   userPromotedEvents,
   userFriends,
   userFriendsMutedNotifications,
+  userPartners,
   users,
 } from "@/server/db/schema";
 import { createMobileMetroResolver } from "@/app/api/mobile/metro";
@@ -295,6 +296,29 @@ export async function GET(_request: Request, context: RouteContext) {
         : userSummary(friendship.user)
     )
     .filter((friend): friend is NonNullable<typeof friend> => Boolean(friend));
+
+  const partnerRelationship = await db.query.userPartners.findFirst({
+    where: await withVisibleProfiles(
+      and(
+        or(eq(userPartners.requesterId, id), eq(userPartners.recipientId, id)),
+        eq(userPartners.status, "accepted")
+      ),
+      userPartners.requesterId,
+      userPartners.recipientId
+    ),
+    with: { requester: true, recipient: true },
+  });
+  const partnerUser = partnerRelationship
+    ? partnerRelationship.requesterId === id
+      ? partnerRelationship.recipient
+      : partnerRelationship.requester
+    : null;
+  const partner =
+    partnerUser &&
+    (!authenticatedViewerId ||
+      !(await usersAreBlocked(authenticatedViewerId, partnerUser.id)))
+      ? userSummary(partnerUser)
+      : null;
 
   const [
     upcomingRsvps,
@@ -692,6 +716,7 @@ export async function GET(_request: Request, context: RouteContext) {
         }
       : null,
     friendCount: friends.length,
+    partner,
     followingCount: targetFollowedPlaces.length,
     followedPlaces: targetFollowedPlaces.map(({ place }) => {
       const mappedPlace = mapPlaceCategoryData(place);

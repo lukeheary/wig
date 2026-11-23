@@ -223,6 +223,7 @@ struct HomeView: View {
     @State private var pendingPostEventDetail: EventFeedItem?
     @State private var completedPostEventFeedbackIDs = Set<String>()
     @State private var selectedSearchFilter: GlobalSearchFilter
+    @State private var selectedSearchEventTime: SearchEventTimeFilter = .upcoming
     @AppStorage("accountSearchRecentDestinations.v1") private var accountSearchHistoriesData = "{}"
 
     private static let sectionTitleFormatter: DateFormatter = {
@@ -427,6 +428,7 @@ struct HomeView: View {
                 }
                 .onChange(of: searchFilterTrigger) { _, _ in
                     selectedSearchFilter = initialSearchFilter
+                    selectedSearchEventTime = .upcoming
                     searchText = ""
                     isSearchPresented = showsNativeSearch
 
@@ -460,8 +462,11 @@ struct HomeView: View {
 
                     onSearchDismiss()
                 }
-                .task(id: normalizedSearchQuery) {
+                .task(id: "\(selectedSearchEventTime.rawValue)|\(normalizedSearchQuery)") {
                     await loadNativeSearchResults()
+                }
+                .onChange(of: selectedSearchEventTime) { _, _ in
+                    prepareNativeSearch(query: searchText)
                 }
                 .task(id: homeEventSearchRequestKey) {
                     await loadHomeEventSearchResults()
@@ -500,7 +505,8 @@ struct HomeView: View {
 
         await searchViewModel.load(
             query: normalizedSearchQuery,
-            using: apiClient
+            using: apiClient,
+            eventTimeFilter: selectedSearchEventTime
         )
     }
 
@@ -522,7 +528,8 @@ struct HomeView: View {
 
         await homeEventSearchViewModel.load(
             query: homeEventSearchQuery,
-            using: apiClient
+            using: apiClient,
+            eventTimeFilter: .upcoming
         )
     }
 
@@ -531,7 +538,7 @@ struct HomeView: View {
             return
         }
 
-        searchViewModel.prepare(query: query)
+        searchViewModel.prepare(query: query, eventTimeFilter: selectedSearchEventTime)
     }
 
     private func prepareHomeEventSearch(query: String) {
@@ -539,7 +546,7 @@ struct HomeView: View {
             return
         }
 
-        homeEventSearchViewModel.prepare(query: query)
+        homeEventSearchViewModel.prepare(query: query, eventTimeFilter: .upcoming)
     }
 
     private func prefetchDisplayedEventArtwork() async {
@@ -716,7 +723,6 @@ struct HomeView: View {
 
     private var weekLoadingContent: some View {
         NativeLoadingView()
-            .padding(.top, 56)
     }
 
     private var searchResultsContent: some View {
@@ -1121,6 +1127,27 @@ struct HomeView: View {
                 isSearchPresented = true
             }
 
+            Menu {
+                Section("Events") {
+                    ForEach(SearchEventTimeFilter.allCases) { filter in
+                        Button {
+                            selectedSearchEventTime = filter
+                        } label: {
+                            if filter == selectedSearchEventTime {
+                                Label(filter.title, systemImage: "checkmark")
+                            } else {
+                                Text(filter.title)
+                            }
+                        }
+                    }
+                }
+            } label: {
+                FilterControlIcon()
+                    .homeLiquidGlass(in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Search filters")
+            .accessibilityValue(selectedSearchEventTime.title)
         }
     }
 
@@ -1664,16 +1691,21 @@ struct HomeView: View {
             from: Data(recentSearchDestinationsData.utf8)
         )) ?? []
 
-        return destinations.filter { destination in
-            if case .event(let event) = destination {
-                return !event.hasEnded
-            }
-            return true
-        }
+        return destinations
     }
 
     private var filteredRecentSearchDestinations: [RecentSearchDestination] {
         recentSearchDestinations.filter { destination in
+            if case .event(let event) = destination {
+                guard selectedSearchEventTime.matches(event) else { return false }
+                if let location = currentUserLocation {
+                    let city = event.metroAreaCity ?? event.city
+                    let state = event.metroAreaState ?? event.state
+                    guard city.localizedCaseInsensitiveCompare(location.city) == .orderedSame,
+                          state.localizedCaseInsensitiveCompare(location.state) == .orderedSame
+                    else { return false }
+                }
+            }
             switch (selectedSearchFilter, destination) {
             case (.all, _), (.people, .person), (.places, .place), (.events, .event):
                 return true
@@ -2747,7 +2779,6 @@ struct PostEventFeedbackSheet: View {
     let onOpenEvent: (() async -> Void)?
     let onSkip: (() async -> Bool)?
 
-    @Environment(\.dismiss) private var dismiss
     @State private var isSubmitting = false
     @State private var comment: String
     @State private var selectedResponse: PostEventFeedbackResponse?
@@ -2775,8 +2806,6 @@ struct PostEventFeedbackSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 eventHeader
-                // Keep the title and metadata clear of the close control.
-                .padding(.trailing, 58)
                 .padding(.bottom, -4)
 
                 HStack(alignment: .top, spacing: 8) {
@@ -2813,17 +2842,22 @@ struct PostEventFeedbackSheet: View {
                         submit(selectedResponse)
                     }
                 } label: {
-                    Text("Done")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(selectedResponse == nil ? .white.opacity(0.45) : .black.opacity(0.86))
-                        .frame(maxWidth: .infinity, minHeight: 58)
-                        .background(
-                            selectedResponse == nil ? Color.white.opacity(0.10) : AppTheme.accentBlue,
-                            in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        )
+                    Group {
+                        if isSubmitting {
+                            ProgressView().tint(.black)
+                        } else {
+                            Text("Save")
+                                .font(.system(size: 16, weight: .bold))
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 56)
+                    .foregroundStyle(.black)
+                    .background(AppTheme.accentBlue, in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .disabled(selectedResponse == nil || isSubmitting)
+                .opacity(selectedResponse == nil ? 0.4 : 1)
                 .padding(.vertical, -8)
 
                 HStack(spacing: 0) {
@@ -2835,6 +2869,12 @@ struct PostEventFeedbackSheet: View {
                     }
 
                     if onSkip != nil {
+                        Rectangle()
+                            .fill(.white.opacity(0.12))
+                            .frame(width: 1, height: 18)
+                            .padding(.horizontal, 8)
+                            .accessibilityHidden(true)
+
                         Button {
                             isConfirmingSkip = true
                         } label: {
@@ -2851,19 +2891,6 @@ struct PostEventFeedbackSheet: View {
             }
             .padding(20)
             .padding(.top, 8)
-            .overlay(alignment: .topTrailing) {
-                Button(action: dismiss.callAsFunction) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.80))
-                        .frame(width: 42, height: 42)
-                        .background(.white.opacity(0.08), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close")
-                .padding(.top, 20)
-                .padding(.trailing, 20)
-            }
         }
         .scrollIndicators(.hidden)
         .alert(
@@ -2907,9 +2934,9 @@ struct PostEventFeedbackSheet: View {
             Color.white.opacity(0.08)
         }
         .frame(width: 88, height: 88)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(.white.opacity(0.12), lineWidth: 1)
         }
     }
@@ -2943,7 +2970,7 @@ struct PostEventFeedbackSheet: View {
                     .lineLimit(3)
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(eventStartDateAndTime)
+                    Text(event.formattedCardStart)
                         .foregroundStyle(AppTheme.accentBlue)
 
                     Text(event.venueName ?? "\(event.city), \(event.state)")
@@ -2954,22 +2981,6 @@ struct PostEventFeedbackSheet: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-
-    private var eventStartDateAndTime: String {
-        let date = event.startAt.formatted(date: .abbreviated, time: .omitted)
-        let calendar = Calendar.autoupdatingCurrent
-
-        let time: String
-        if calendar.component(.minute, from: event.startAt) == 0 {
-            time = event.startAt.formatted(
-                .dateTime.hour(.defaultDigits(amPM: .abbreviated))
-            )
-        } else {
-            time = event.startAt.formatted(date: .omitted, time: .shortened)
-        }
-
-        return "\(date) at \(time)"
     }
 
     private func reactionButton(_ response: PostEventFeedbackResponse) -> some View {
@@ -2986,7 +2997,7 @@ struct PostEventFeedbackSheet: View {
 
                 Text(response.title)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(selectedResponse == response ? AppTheme.accentBlue : .white.opacity(0.78))
+                    .foregroundStyle(selectedResponse == response ? Color.white : .white.opacity(0.78))
                     .opacity(selectedResponse == nil || selectedResponse == response ? 1 : 0.38)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
@@ -3466,10 +3477,23 @@ private struct SearchEventRow: View {
             }
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(event.title)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(event.title)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+
+                    if event.hasEnded {
+                        Text("Past")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.62))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(.white.opacity(0.09), in: Capsule())
+                            .fixedSize()
+                            .accessibilityLabel("Past event")
+                    }
+                }
 
                 HStack(spacing: 5) {
                     Text("\(event.primaryLocation) • \(event.formattedCardStart)")
@@ -3656,11 +3680,11 @@ final class HomeSearchDirectoryViewModel: ObservableObject {
         upcomingEvents = response.upcomingEvents
     }
 
-    func prepare(query: String) {
+    func prepare(query: String, eventTimeFilter: SearchEventTimeFilter = .upcoming) {
         let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        activeQuery = normalizedQuery
+        activeQuery = "\(eventTimeFilter.rawValue)|\(normalizedQuery)"
 
-        if normalizedQuery.isEmpty {
+        if normalizedQuery.isEmpty, eventTimeFilter == .upcoming {
             if let cachedResponse = Self.cachedResponse {
                 apply(cachedResponse)
                 phase = .loaded
@@ -3675,28 +3699,29 @@ final class HomeSearchDirectoryViewModel: ObservableObject {
     func load(
         query: String,
         using apiClient: APIClient,
+        eventTimeFilter: SearchEventTimeFilter = .upcoming,
         forceRefresh: Bool = false
     ) async {
         let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        activeQuery = normalizedQuery
+        activeQuery = "\(eventTimeFilter.rawValue)|\(normalizedQuery)"
         phase = .loading
 
         do {
             let response: MobileSearchResponse
 
-            if !forceRefresh, normalizedQuery.isEmpty, let cachedResponse = Self.cachedResponse {
+            if !forceRefresh, normalizedQuery.isEmpty, eventTimeFilter == .upcoming, let cachedResponse = Self.cachedResponse {
                 response = cachedResponse
-            } else if !forceRefresh, normalizedQuery.isEmpty, let inFlightLoad = Self.inFlightLoad {
+            } else if !forceRefresh, normalizedQuery.isEmpty, eventTimeFilter == .upcoming, let inFlightLoad = Self.inFlightLoad {
                 response = try await inFlightLoad.value
             } else {
                 let loadTask = Task {
                     try await apiClient.send(
-                        APIClient.mobileSearch(query: normalizedQuery)
+                        APIClient.mobileSearch(query: normalizedQuery, eventTimeFilter: eventTimeFilter)
                     )
                 }
 
-                if normalizedQuery.isEmpty {
+                if normalizedQuery.isEmpty, eventTimeFilter == .upcoming {
                     Self.inFlightLoad = loadTask
                 }
 
@@ -3713,11 +3738,11 @@ final class HomeSearchDirectoryViewModel: ObservableObject {
                 )
             }
 
-            guard activeQuery == normalizedQuery else {
+            guard activeQuery == "\(eventTimeFilter.rawValue)|\(normalizedQuery)" else {
                 return
             }
 
-            if normalizedQuery.isEmpty {
+            if normalizedQuery.isEmpty, eventTimeFilter == .upcoming {
                 Self.cachedResponse = resolvedResponse
             }
 
@@ -3737,7 +3762,7 @@ final class HomeSearchDirectoryViewModel: ObservableObject {
                 ])
             }
         } catch {
-            guard activeQuery == normalizedQuery else {
+            guard activeQuery == "\(eventTimeFilter.rawValue)|\(normalizedQuery)" else {
                 return
             }
 
@@ -3749,11 +3774,11 @@ final class HomeSearchDirectoryViewModel: ObservableObject {
             upcomingEvents = []
         }
 
-        if normalizedQuery.isEmpty {
+        if normalizedQuery.isEmpty, eventTimeFilter == .upcoming {
             Self.inFlightLoad = nil
         }
 
-        if activeQuery == normalizedQuery {
+        if activeQuery == "\(eventTimeFilter.rawValue)|\(normalizedQuery)" {
             phase = .loaded
         }
     }
@@ -3805,7 +3830,7 @@ final class HomeSearchDirectoryViewModel: ObservableObject {
         }
 
         let loadTask = Task {
-            try await apiClient.send(APIClient.mobileSearch(query: ""))
+            try await apiClient.send(APIClient.mobileSearch(query: "", eventTimeFilter: .upcoming))
         }
         inFlightLoad = loadTask
 

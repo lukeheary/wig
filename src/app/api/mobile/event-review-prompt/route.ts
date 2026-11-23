@@ -114,6 +114,7 @@ export async function GET() {
           venueName: event.venue?.name ?? null,
           city: event.city,
           state: event.state,
+          timeZone: event.timeZone,
         }
       : null,
   });

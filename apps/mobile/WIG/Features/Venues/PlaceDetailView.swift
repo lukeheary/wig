@@ -671,7 +671,7 @@ private struct PlaceTopSlug: View {
 
 private struct PlaceDetailEventLoadingSection: View {
     var body: some View {
-        NativeLoadingView()
+        NativeLoadingView(fillsAvailableSpace: false)
             .frame(minHeight: 286)
     }
 }

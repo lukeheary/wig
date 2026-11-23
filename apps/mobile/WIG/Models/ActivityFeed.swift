@@ -5,6 +5,7 @@ struct ActivityFeedResponse: Decodable, Sendable {
     let requestCount: Int
     let currentUserLocation: EventCity?
     let activities: [ActivityFeedItem]
+    let upcomingActivities: [ActivityFeedItem]?
 }
 
 struct ActivityFeedItem: Decodable, Identifiable, Hashable, Sendable {
@@ -169,7 +170,7 @@ struct ActivityEventSummary: Decodable, Identifiable, Hashable, Sendable {
     }
 
     var hasEnded: Bool {
-        (endAt ?? startAt) <= .now
+        eventFeedItem.hasEnded
     }
 
     var eventFeedItem: EventFeedItem {

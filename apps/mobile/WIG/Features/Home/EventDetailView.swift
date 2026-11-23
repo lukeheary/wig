@@ -110,8 +110,10 @@ struct EventDetailView: View {
                         header: {
                             VStack(alignment: .leading, spacing: 0) {
                                 details
-                                eventActionButtons
-                                    .padding(.top, 20)
+                                if !isAuthenticated || !shouldHideCompletedRSVP {
+                                    eventActionButtons
+                                        .padding(.top, 20)
+                                }
                             }
                         },
                         topLeadingControls: {
@@ -150,7 +152,7 @@ struct EventDetailView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 10)
-                    .padding(.bottom, 6)
+                    .padding(.bottom, 16)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -347,8 +349,8 @@ struct EventDetailView: View {
         }
         .navigationDestination(item: $presentedRoute) { _ in
             EventRSVPListRouteView(
-                goingAttendees: friendGoingAttendees,
-                interestedAttendees: friendInterestedAttendees,
+                goingAttendees: goingAttendees,
+                interestedAttendees: interestedAttendees,
                 notGoingAttendees: friendNotGoingAttendees,
                 isPastEvent: currentEvent.hasEnded,
                 eventID: currentEvent.id,
@@ -388,7 +390,8 @@ struct EventDetailView: View {
             endAt: currentEvent.endAt,
             venueName: currentEvent.venueName,
             city: currentEvent.city,
-            state: currentEvent.state
+            state: currentEvent.state,
+            timeZone: currentEvent.timeZone
         )
     }
 
@@ -563,21 +566,14 @@ struct EventDetailView: View {
 
     private var topTrailingControls: some View {
         HStack(spacing: 10) {
+            Menu {
             Button {
                 AppAnalytics.log(.share, ["content_type": "event", "method": "system_share_sheet"])
                 isShareSheetPresented = true
             } label: {
-                Image(systemName: "square.and.arrow.up")
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: heroControlButtonSize, height: heroControlButtonSize)
-                    .contentShape(Circle())
-                    .eventDetailLiquidGlass(in: Circle())
+                Label("Share Event", systemImage: "square.and.arrow.up")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Share event")
 
-            Menu {
             Button {
                 calendarEvent = currentEvent
             } label: {
@@ -1048,47 +1044,47 @@ struct EventDetailView: View {
     }
 
     private var retroactiveWentMenuContent: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 5) {
+        VStack(spacing: 22) {
+            VStack(spacing: 8) {
                 Text("Did you go to this event?")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(.system(size: 25, weight: .bold))
                     .foregroundStyle(.white)
 
                 Text("Add it to your past events and leave a rating whenever you’re ready. Your friends won’t be notified.")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.58))
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.56))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 10)
+            .padding(.top, 4)
 
-            Divider()
-                .overlay(.white.opacity(0.08))
-                .padding(.horizontal, 14)
-                .padding(.vertical, 6)
+            rsvpErrorMessage
 
             Button {
                 UISelectionFeedbackGenerator().selectionChanged()
                 markPastEventAsWent()
             } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 15, weight: .bold))
-                        .frame(width: 22)
-                        .foregroundStyle(AppTheme.accentBlue)
-
-                    Text("Mark as Attended")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(.white)
-
-                    Spacer(minLength: 8)
+                HStack(spacing: 8) {
+                    if rsvpViewModel.isSaving {
+                        ProgressView().tint(.black)
+                    } else {
+                        Image(systemName: "checkmark")
+                        Text("Mark as Attended")
+                    }
                 }
-                .padding(.horizontal, 14)
-                .frame(height: 58)
-                .contentShape(Rectangle())
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(.black)
+                .frame(maxWidth: .infinity)
+                .frame(height: 56)
+                .background(AppTheme.accentBlue, in: Capsule())
             }
             .buttonStyle(.plain)
+            .padding(.horizontal, 10)
             .disabled(rsvpViewModel.isSaving)
+            .opacity(rsvpViewModel.isSaving ? 0.62 : 1)
+            .accessibilityLabel("Mark as Attended")
         }
     }
 
@@ -1351,35 +1347,12 @@ struct EventDetailView: View {
 
     @ViewBuilder
     private var rsvpdSection: some View {
-        if isAuthenticated, hasFriendRSVPs {
-            VStack(alignment: .leading, spacing: 22) {
-                if !friendGoingAttendees.isEmpty {
-                    eventFriendListSection(
-                        title: currentEvent.hasEnded ? "Attended" : "Going",
-                        attendees: friendGoingAttendees
-                    )
-                }
-                if !friendInterestedAttendees.isEmpty {
-                    eventFriendListSection(title: "Interested", attendees: friendInterestedAttendees)
-                }
-                if !friendNotGoingAttendees.isEmpty {
-                    eventFriendListSection(
-                        title: EventRSVPListSection.notGoing.title(isPastEvent: currentEvent.hasEnded),
-                        attendees: friendNotGoingAttendees
-                    )
-                }
-            }
-        }
-    }
-
-    private func eventFriendListSection(title: String, attendees: [EventSocialRSVP]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.system(size: 20, weight: .bold))
-                .foregroundStyle(.white)
-
-            EventAttendeeSection(
-                attendees: attendees,
+        if isAuthenticated {
+            EventRSVPFriendsTabs(
+                goingAttendees: goingAttendees,
+                interestedAttendees: interestedAttendees,
+                notGoingAttendees: friendNotGoingAttendees,
+                isPastEvent: currentEvent.hasEnded,
                 attendeeReviewRatings: attendeeReviewRatings
             )
         }
@@ -1396,7 +1369,10 @@ struct EventDetailView: View {
     private func selectRSVP(_ status: EventRSVPStatus) {
         guard !rsvpViewModel.isSaving else { return }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        if status == .notGoing {
+        if draftRSVPStatus == status {
+            draftRSVPStatus = nil
+            draftRSVPReason = nil
+        } else if status == .notGoing {
             withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
                 rsvpMenuMode = .declineReason
             }
@@ -1674,7 +1650,7 @@ struct EventDetailView: View {
     }
 
     private var hasSelectedRSVPStatus: Bool {
-        rsvpViewModel.status != nil && !shouldOfferReview && !shouldOfferRetroactiveWent
+        rsvpViewModel.status != nil
     }
 
     private var rsvpTriggerForegroundColor: Color {
@@ -1682,7 +1658,7 @@ struct EventDetailView: View {
             return rsvpButtonColor
         }
 
-        return rsvpViewModel.status == .interested ? .black.opacity(0.78) : .white
+        return .black
     }
 
     private var isRSVPInteractionDisabled: Bool {
@@ -1798,10 +1774,6 @@ struct EventDetailView: View {
 
     private var friendNotGoingAttendees: [EventSocialRSVP] {
         displayedEvent.friendsNotGoing.filter { !$0.user.isCurrentUser }
-    }
-
-    private var hasFriendRSVPs: Bool {
-        !friendGoingAttendees.isEmpty || !friendInterestedAttendees.isEmpty || !friendNotGoingAttendees.isEmpty
     }
 
     private var visibleRSVPMenuOptions: [RSVPMenuOption] {
@@ -2182,6 +2154,165 @@ private struct EventRSVPListRouteView: View {
     }
 }
 
+private struct EventRSVPFriendsTabs: View {
+    let goingAttendees: [EventSocialRSVP]
+    let interestedAttendees: [EventSocialRSVP]
+    let notGoingAttendees: [EventSocialRSVP]
+    let isPastEvent: Bool
+    let attendeeReviewRatings: [String: EventReviewRating]
+    @State private var selectedSection: EventRSVPListSection?
+    @State private var pageHeights: [EventRSVPListSection: CGFloat] = [:]
+    @Namespace private var tabIndicatorNamespace
+
+    private var sections: [EventRSVPListSection] {
+        notGoingAttendees.isEmpty ? [.going, .interested] : [.going, .interested, .notGoing]
+    }
+
+    private var populatedSections: [EventRSVPListSection] {
+        sections.filter { !attendees(for: $0).isEmpty }
+    }
+
+    private var activeSection: EventRSVPListSection {
+        if let selectedSection, sections.contains(selectedSection) {
+            return selectedSection
+        }
+        return populatedSections.first ?? .going
+    }
+
+    private var selection: Binding<EventRSVPListSection> {
+        Binding(get: { activeSection }, set: { selectedSection = $0 })
+    }
+
+    private var listHeight: CGFloat {
+        if attendees(for: activeSection).isEmpty {
+            // Empty tabs use only the card's height, without reserved RSVP rows.
+            return max(EventRSVPEmptyPlaceholder.minimumHeight, pageHeights[activeSection] ?? 0)
+        }
+        let contentHeight = sections.map { section in
+            // Rows are 52 points tall, separated by 2 points. Reserve space
+            // for every tab before the pager has measured its offscreen pages.
+            pageHeights[section] ?? max(0, CGFloat(attendees(for: section).count) * 54 - 2)
+        }.max() ?? 0
+        // Leave room for at least four RSVP rows, even on quieter events.
+        return max(4 * 54 - 2, contentHeight)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            tabBar
+
+            TabView(selection: selection) {
+                ForEach(sections, id: \.self) { section in
+                    VStack(spacing: 0) {
+                        Group {
+                            if attendees(for: section).isEmpty {
+                                EventRSVPEmptyPlaceholder(
+                                    message: section == .going
+                                        ? (isPastEvent ? "No friends attended this event." : "No friends are going yet.")
+                                        : "No friends are interested yet."
+                                )
+                            } else {
+                                EventAttendeeSection(
+                                    attendees: attendees(for: section),
+                                    attendeeReviewRatings: attendeeReviewRatings
+                                )
+                            }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .onGeometryChange(for: CGFloat.self) { proxy in
+                            proxy.size.height
+                        } action: { height in
+                            pageHeights[section] = height
+                        }
+
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 16)
+                    .tag(section)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            // Populated tabs share the longest list height; empty tabs
+            // shrink to their card instead of leaving unused rows below it.
+            .frame(height: listHeight)
+            // Expand the paging viewport to the screen edges; each
+            // page keeps its own inset for the resting friend rows.
+            .padding(.horizontal, -16)
+        }
+    }
+
+    private var tabBar: some View {
+        HStack(spacing: 8) {
+            ForEach(sections, id: \.self) { section in
+                let isSelected = activeSection == section
+                let title = section.title(isPastEvent: isPastEvent)
+                let count = attendees(for: section).count
+                let tint = section.tint
+
+                Button {
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    withAnimation(.easeInOut(duration: 0.22)) {
+                        selectedSection = section
+                    }
+                } label: {
+                    VStack(spacing: 4) {
+                        HStack(spacing: 6) {
+                            Text(title)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(isSelected ? tint : .white.opacity(0.72))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+
+                            if count > 0 {
+                                Text(count, format: .number)
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(isSelected ? tint : .white.opacity(0.64))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 3)
+                                    .background(
+                                        isSelected ? tint.opacity(0.14) : .white.opacity(0.08),
+                                        in: Capsule()
+                                    )
+                                    .fixedSize()
+                            }
+                        }
+                        .padding(.horizontal, 4)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+
+                        ZStack {
+                            Color.clear
+                            if isSelected {
+                                Capsule()
+                                    .fill(tint)
+                                    .matchedGeometryEffect(id: "rsvp-tab-indicator", in: tabIndicatorNamespace)
+                            }
+                        }
+                        .frame(height: 3)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(count > 0 ? "\(title), \(count)" : title)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .background(alignment: .bottom) {
+            Color.white.opacity(0.12)
+                .frame(height: 1)
+        }
+        .animation(.easeInOut(duration: 0.22), value: activeSection)
+    }
+
+    private func attendees(for section: EventRSVPListSection) -> [EventSocialRSVP] {
+        switch section {
+        case .going: goingAttendees
+        case .interested: interestedAttendees
+        case .notGoing: notGoingAttendees
+        }
+    }
+}
+
 private struct EventRSVPListView: View {
     let goingAttendees: [EventSocialRSVP]
     let interestedAttendees: [EventSocialRSVP]
@@ -2191,71 +2322,19 @@ private struct EventRSVPListView: View {
     let attendeeReviewRatings: [String: EventReviewRating]
     @Environment(\.apiClient) private var apiClient
     @State private var loadedAttendeeReviewRatings = [String: EventReviewRating]()
-    @State private var selectedSection: EventRSVPListSection
-
-    init(
-        goingAttendees: [EventSocialRSVP],
-        interestedAttendees: [EventSocialRSVP],
-        notGoingAttendees: [EventSocialRSVP],
-        isPastEvent: Bool,
-        eventID: UUID,
-        attendeeReviewRatings: [String: EventReviewRating]
-    ) {
-        self.goingAttendees = goingAttendees
-        self.interestedAttendees = interestedAttendees
-        self.notGoingAttendees = notGoingAttendees
-        self.isPastEvent = isPastEvent
-        self.eventID = eventID
-        self.attendeeReviewRatings = attendeeReviewRatings
-        _selectedSection = State(
-            initialValue: goingAttendees.isEmpty && !interestedAttendees.isEmpty
-                ? .interested
-                : .going
-        )
-    }
-
-    private var reviewRatings: [String: EventReviewRating] {
-        attendeeReviewRatings.merging(loadedAttendeeReviewRatings) { _, loaded in loaded }
-    }
-
-    private var sections: [EventRSVPListSection] {
-        var sections: [EventRSVPListSection] = [.going, .interested]
-        if !notGoingAttendees.isEmpty {
-            sections.append(.notGoing)
-        }
-        return sections
-    }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                ScopePillBar {
-                    ForEach(sections, id: \.self) { section in
-                        ScopePill(
-                            title: section.title(isPastEvent: isPastEvent),
-                            count: attendees(for: section).count,
-                            isSelected: selectedSection == section
-                        ) {
-                            selectedSection = section
-                        }
-                    }
-                }
-
-                let selectedAttendees = attendees(for: selectedSection)
-                if selectedAttendees.isEmpty {
-                    EventRSVPEmptyPlaceholder(
-                        message: emptyMessage(for: selectedSection)
-                    )
-                } else {
-                    EventAttendeeSection(
-                        attendees: selectedAttendees,
-                        attendeeReviewRatings: reviewRatings
-                    )
-                }
-            }
+            EventRSVPFriendsTabs(
+                goingAttendees: goingAttendees,
+                interestedAttendees: interestedAttendees,
+                notGoingAttendees: notGoingAttendees,
+                isPastEvent: isPastEvent,
+                attendeeReviewRatings: attendeeReviewRatings.merging(loadedAttendeeReviewRatings) { _, loaded in loaded }
+            )
             .padding(.horizontal, 16)
             .padding(.top, 14)
-            .padding(.bottom, 6)
+            .padding(.bottom, 16)
         }
         .background(AppTheme.background.ignoresSafeArea())
         .task(id: eventID) {
@@ -2274,52 +2353,20 @@ private struct EventRSVPListView: View {
         }
     }
 
-    private func attendees(for section: EventRSVPListSection) -> [EventSocialRSVP] {
-        switch section {
-        case .going: goingAttendees
-        case .interested: interestedAttendees
-        case .notGoing: notGoingAttendees
-        }
-    }
-
-    private func emptyMessage(for section: EventRSVPListSection) -> String {
-        switch section {
-        case .going: isPastEvent ? "No one attended" : "No one is going yet"
-        case .interested: isPastEvent ? "No one was interested" : "No one is interested yet"
-        case .notGoing: isPastEvent ? "No one said they couldn't go" : "No one has said they can't go"
-        }
-    }
 }
 
 private struct EventRSVPEmptyPlaceholder: View {
+    static let minimumHeight: CGFloat = 100
     let message: String
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .fill(Color.clear)
-            .frame(maxWidth: .infinity)
-            .frame(height: 140)
-            .overlay {
-                Text(message)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.58))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(
-                        style: StrokeStyle(
-                            lineWidth: 1,
-                            dash: [5, 5]
-                        )
-                    )
-                    .foregroundStyle(.white.opacity(0.10))
-            }
-            .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(Color.white.opacity(0.015))
-            )
+        Text(message)
+            .font(.system(size: 15, weight: .medium))
+            .foregroundStyle(.white.opacity(0.58))
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 24)
+            .frame(maxWidth: .infinity, minHeight: Self.minimumHeight)
     }
 }
 
@@ -2327,6 +2374,14 @@ private enum EventRSVPListSection: Hashable {
     case going
     case interested
     case notGoing
+
+    var tint: Color {
+        switch self {
+        case .going: EventRSVPStatus.going.rsvpTintColor
+        case .interested: EventRSVPStatus.interested.rsvpTintColor
+        case .notGoing: EventRSVPStatus.notGoing.rsvpTintColor
+        }
+    }
 
     func title(isPastEvent: Bool) -> String {
         switch self {
@@ -2434,9 +2489,7 @@ struct EventArtworkViewer: View {
                 AsyncImage(url: imageURL) { phase in
                     switch phase {
                     case .empty:
-                        ProgressView()
-                            .tint(.white)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        NativeLoadingView()
                     case .success(let image):
                         zoomableArtwork(image)
                     case .failure:
@@ -2711,7 +2764,7 @@ private struct RSVPCircleOptionButton: View {
 
     private var iconColor: Color {
         if isSelected {
-            return option.status == .interested ? .black.opacity(0.78) : .white
+            return .black
         }
         return option.status.rsvpTintColor
     }
@@ -2773,33 +2826,25 @@ private struct RSVPTriggerSurfaceModifier: ViewModifier {
                                 tint.opacity(0.96),
                                 tint.opacity(0.88),
                             ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
+                            startPoint: .top,
+                            endPoint: .bottom
                         )
                     )
                     .overlay {
                         Capsule()
                             .fill(
                                 LinearGradient(
-                                    colors: [.white.opacity(0.16), .clear],
-                                    startPoint: .topLeading,
-                                    endPoint: .center
+                                    colors: [.white.opacity(0.08), .clear],
+                                    startPoint: .top,
+                                    endPoint: .bottom
                                 )
                             )
                     }
                     .overlay {
                         Capsule()
                             .strokeBorder(
-                                LinearGradient(
-                                    colors: [
-                                        .white.opacity(0.44),
-                                        tint.opacity(0.94),
-                                        .black.opacity(0.10),
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                ),
-                                lineWidth: 1.5
+                                .white.opacity(0.12),
+                                lineWidth: 1
                             )
                     }
                     .shadow(color: tint.opacity(0.16), radius: 8, x: 0, y: 4)

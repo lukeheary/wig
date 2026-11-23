@@ -1,4 +1,6 @@
 /** Fictional, response-only screenshot fixtures. Never writes users or RSVPs. */
+import { RSVP_DECLINE_REASON_VALUES } from "../../lib/rsvp";
+
 // Flip this one flag to restore all screenshot users, RSVPs, plans, and activity.
 const ENABLE_SCREENSHOT_DATA = false;
 
@@ -16,6 +18,10 @@ const PEOPLE = [
   ["Sam", "Brooks"],
   ["Riley", "Morgan"],
   ["Alex", "Reed"],
+  ["Taylor", "Nguyen"],
+  ["Casey", "Williams"],
+  ["Jamie", "Torres"],
+  ["Morgan", "Ellis"],
 ];
 
 type Payload = Record<string, any>;
@@ -64,7 +70,8 @@ function decorateEvent(event: Payload) {
     0
   );
   const offset = seed % people.length;
-  let goingCount = seed % 4;
+  // Give roughly half the events a larger group, up to six friends going.
+  let goingCount = seed % 4 + (Math.floor(seed / 16) % 2 === 0 ? 3 : 0);
   let interestedCount = Math.floor(seed / 4) % 4;
   const localDateParts = new Intl.DateTimeFormat("en-US", {
     timeZone: event.timeZone || "America/New_York",
@@ -84,7 +91,20 @@ function decorateEvent(event: Payload) {
       interestedCount = Math.min(interestedCount, 4 - goingCount);
     }
   }
+  const isFrostChildren = /\bfrost children\b/i.test(String(event.title));
+  const isHannibalBuress = /\bhannibal buress\b/i.test(String(event.title));
+  if (isFrostChildren) {
+    goingCount = 2;
+    interestedCount = 1;
+  }
+  if (isHannibalBuress) {
+    interestedCount = 0;
+  }
   const ordered = [...people.slice(offset), ...people.slice(0, offset)];
+  const notGoingCount = isFrostChildren || isHannibalBuress ? 0 : Math.min(
+    1 + Math.floor(seed / 8) % 3,
+    people.length - goingCount - interestedCount
+  );
   return {
     ...event,
     friendsGoing: ordered
@@ -93,7 +113,9 @@ function decorateEvent(event: Payload) {
     friendsInterested: ordered
       .slice(goingCount, goingCount + interestedCount)
       .map((user) => ({ status: "interested", user })),
-    friendsNotGoing: [],
+    friendsNotGoing: ordered
+      .slice(goingCount + interestedCount, goingCount + interestedCount + notGoingCount)
+      .map((user) => ({ status: "not_going", user })),
     goingCount,
   };
 }
@@ -234,7 +256,7 @@ async function samplePastEvents(upcoming: Payload[]) {
 export async function withScreenshotFriends(
   payload: Payload,
   kind: "feed" | "detail" | "friends" | "activity" | "home-activity"
-) {
+): Promise<Payload> {
   if (!screenshotFriendsEnabled()) return payload;
   if (
     kind === "home-activity" &&
@@ -281,9 +303,12 @@ export async function withScreenshotFriends(
   const activities = events
     .filter((event) => event.friendsGoing.length || event.friendsInterested.length)
     .slice(0, 8).map((event, index) => {
-    const interested = event.friendsInterested.length > 0 &&
+    const notGoing = index % 3 === 2 && event.friendsNotGoing.length > 0;
+    const interested = !notGoing && event.friendsInterested.length > 0 &&
       (index % 3 === 1 || event.friendsGoing.length === 0);
-    const candidates = interested
+    const candidates = notGoing
+      ? event.friendsNotGoing
+      : interested
       ? event.friendsInterested
       : event.friendsGoing;
     const actor = (
@@ -296,7 +321,7 @@ export async function withScreenshotFriends(
     ).toISOString();
     return {
       id: `00000000-0000-4000-9000-${String(index + 1).padStart(12, "0")}`,
-      type: interested ? "rsvp_interested" : "rsvp_going",
+      type: notGoing ? "rsvp_not_going" : interested ? "rsvp_interested" : "rsvp_going",
       actorUserId: actor.id,
       actorName: actor.name,
       actorFirstName: actor.firstName,
@@ -304,7 +329,9 @@ export async function withScreenshotFriends(
       actorAvatarImageUrl: actor.avatarImageUrl,
       partnerFirstName: null,
       partnerUserId: null,
-      notGoingReason: null,
+      notGoingReason: notGoing
+        ? RSVP_DECLINE_REASON_VALUES[Math.floor(index / 3) % RSVP_DECLINE_REASON_VALUES.length]
+        : null,
       createdAt: timestamp,
       updatedAt: timestamp,
       event,
@@ -331,7 +358,8 @@ export async function withScreenshotFriends(
     ...payload,
     friendCount: people.length,
     requestCount: 0,
-    activities: ordered.slice(0, kind === "home-activity" ? 3 : 8),
+    // Apply Home's preview limit after the shared activity and location filters.
+    activities: ordered.slice(0, 8),
   };
 }
 

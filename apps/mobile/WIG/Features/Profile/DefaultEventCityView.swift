@@ -18,41 +18,46 @@ struct DefaultEventCityView: View {
     @State private var settings: MobileDefaultEventCityResponse?
     @State private var selectedMetroAreaID: UUID?
     @State private var isLoading = false
+    @State private var hasAttemptedLoad = false
     @State private var isSaving = false
     @State private var errorMessage: String?
 
     var body: some View {
-        Form {
-            if let settings {
-                Section("Default City") {
-                    ForEach(settings.availableCities) { city in
-                        cityRow(title: "\(city.name), \(city.state)", id: city.id)
-                    }
-                }
-                .disabled(isSaving)
-
-                Section {
-                    Button {
-                        Task { await save() }
-                    } label: {
-                        HStack {
-                            Spacer()
-                            if isSaving { ProgressView().tint(AppTheme.accentBlue) }
-                            Text(isSaving ? "Saving…" : "Save Default City")
-                            Spacer()
-                        }
-                    }
-                    .disabled(isSaving || selectedMetroAreaID == nil || selectedMetroAreaID == settings.defaultCity?.id)
-                } footer: {
-                    Text("You can browse another city without changing this default. Your default city is saved to your account.")
-                }
-            } else if isLoading {
-                ProgressView("Loading cities…")
+        Group {
+            if settings == nil && (isLoading || !hasAttemptedLoad) {
+                NativeLoadingView()
             } else {
-                Button("Try Loading Cities Again") { Task { await load() } }
+                Form {
+                    if let settings {
+                        Section("Default City") {
+                            ForEach(settings.availableCities) { city in
+                                cityRow(title: "\(city.name), \(city.state)", id: city.id)
+                            }
+                        }
+                        .disabled(isSaving)
+
+                        Section {
+                            Button {
+                                Task { await save() }
+                            } label: {
+                                HStack {
+                                    Spacer()
+                                    if isSaving { ProgressView().tint(AppTheme.accentBlue) }
+                                    Text(isSaving ? "Saving…" : "Save Default City")
+                                    Spacer()
+                                }
+                            }
+                            .disabled(isSaving || selectedMetroAreaID == nil || selectedMetroAreaID == settings.defaultCity?.id)
+                        } footer: {
+                            Text("You can browse another city without changing this default. Your default city is saved to your account.")
+                        }
+                    } else {
+                        Button("Try Loading Cities Again") { Task { await load() } }
+                    }
+                }
+                .tint(AppTheme.accentBlue)
             }
         }
-        .tint(AppTheme.accentBlue)
         .modifier(ProfileSettingsPageChrome(title: "Change Default City"))
         .task { await load() }
         .alert("Change Default City", isPresented: Binding(
@@ -88,6 +93,7 @@ struct DefaultEventCityView: View {
         guard settings == nil, !isLoading else { return }
         let userID = clerk.user?.id
         isLoading = true
+        hasAttemptedLoad = true
         defer { isLoading = false }
         do {
             let response = try await apiClient.send(APIClient.mobileDefaultEventCity())

@@ -980,9 +980,8 @@ private struct ManagePromotingView: View {
 
             Group {
                 if isLoading {
-                    Spacer()
-                    ProgressView().tint(.white)
-                    Spacer()
+                    Color.clear
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if events.isEmpty && !hasMoreWeeks {
                     Spacer()
                     ContentUnavailableView(
@@ -1132,6 +1131,12 @@ private struct ManagePromotingView: View {
         .background(ProfileTheme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task { await load() }
+        .overlay {
+            if isLoading {
+                NativeLoadingView()
+                    .allowsHitTesting(false)
+            }
+        }
         .alert("Unable to Update", isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
@@ -2223,6 +2228,7 @@ struct UserProfileView: View {
                 memberPlaceCount: current.memberPlaceCount,
                 memberPlaces: current.memberPlaces,
                 friends: current.friends,
+                partner: current.partner,
                 promotingEvents: current.promotingEvents,
                 upcomingEvents: current.upcomingEvents,
                 pastEvents: current.pastEvents
@@ -2265,6 +2271,7 @@ struct UserProfileView: View {
                         memberPlaceCount: current.memberPlaceCount,
                         memberPlaces: current.memberPlaces,
                         friends: current.friends,
+                        partner: current.partner,
                         promotingEvents: current.promotingEvents,
                         upcomingEvents: current.upcomingEvents,
                         pastEvents: current.pastEvents
@@ -2324,6 +2331,7 @@ struct UserProfileView: View {
                 memberPlaceCount: current.memberPlaceCount,
                 memberPlaces: current.memberPlaces,
                 friends: current.friends,
+                partner: current.partner,
                 promotingEvents: current.promotingEvents,
                 upcomingEvents: current.upcomingEvents,
                 pastEvents: current.pastEvents
@@ -2395,6 +2403,7 @@ struct UserProfileView: View {
                 memberPlaceCount: current.memberPlaceCount,
                 memberPlaces: current.memberPlaces,
                 friends: current.friends.filter { $0.id != profile.id },
+                partner: current.partner,
                 promotingEvents: current.promotingEvents,
                 upcomingEvents: current.upcomingEvents,
                 pastEvents: current.pastEvents
@@ -2438,6 +2447,7 @@ struct UserProfileView: View {
                 memberPlaceCount: current.memberPlaceCount,
                 memberPlaces: current.memberPlaces,
                 friends: current.friends,
+                partner: current.partner,
                 promotingEvents: current.promotingEvents,
                 upcomingEvents: current.upcomingEvents,
                 pastEvents: current.pastEvents
@@ -2468,6 +2478,7 @@ struct UserProfileView: View {
                         memberPlaceCount: current.memberPlaceCount,
                         memberPlaces: current.memberPlaces,
                         friends: current.friends,
+                        partner: current.partner,
                         promotingEvents: current.promotingEvents,
                         upcomingEvents: current.upcomingEvents,
                         pastEvents: current.pastEvents
@@ -3443,9 +3454,7 @@ private struct MyFriendsView: View {
     @ViewBuilder
     private var blockedUsersContent: some View {
         if isLoadingBlockedUsers && !hasLoadedBlockedUsers {
-            ProgressView()
-                .tint(.white)
-                .frame(maxWidth: .infinity)
+            NativeLoadingView(fillsAvailableSpace: false)
                 .padding(.vertical, 32)
         } else if blockedUsers.isEmpty {
             EmptyRelationshipCard(message: "No blocked users")
@@ -3772,7 +3781,7 @@ private struct UserRelationshipSummaryRow: View {
     var body: some View {
         HStack(spacing: 0) {
             NavigationLink {
-                FriendsListView(title: "Friends", friends: response.friends)
+                FriendsListView(title: "Friends", friends: response.friends, partner: response.partner)
             } label: {
                 RelationshipSummaryLink(count: response.friendCount, label: "Friends")
             }
@@ -3862,10 +3871,25 @@ private struct RelationshipSectionHeader: View {
 private struct FriendsListView: View {
     let title: String
     let friends: [FriendUserSummary]
+    let partner: FriendUserSummary?
+    @State private var selectedSection = 0
 
     var body: some View {
         RelationshipListScreen(title: title) {
-            FriendsListViewContent(friends: friends)
+            VStack(alignment: .leading, spacing: 14) {
+                if partner != nil {
+                    RelationshipFilterPills(
+                        titles: ["Friends", "Partner"],
+                        selection: $selectedSection
+                    )
+                }
+
+                if selectedSection == 1, let partner {
+                    FriendsListViewContent(friends: [partner])
+                } else {
+                    FriendsListViewContent(friends: friends)
+                }
+            }
         }
     }
 }
@@ -4451,8 +4475,11 @@ private struct FriendRequestConfirmationToast: View {
 private struct RequestsPageLoadingContent: View {
     var body: some View {
         RelationshipListScreen(title: "Requests") {
+            Color.clear
+        }
+        .overlay {
             NativeLoadingView()
-                .frame(minHeight: 320)
+                .allowsHitTesting(false)
         }
     }
 }
@@ -7563,7 +7590,7 @@ private struct AdminEventSourceVisibilityView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             if sources.isEmpty && errorMessage == nil {
-                ProgressView()
+                NativeLoadingView(fillsAvailableSpace: false)
             }
             ForEach(sources) { setting in
                 Toggle(setting.title, isOn: Binding(

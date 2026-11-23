@@ -108,8 +108,10 @@ change production. Existing clients see the setting when they refresh data.
 ### Screenshot friends (local development only)
 
 Screenshot data is disabled by default. Set `ENABLE_SCREENSHOT_DATA = true` in
-`src/server/dev/screenshot-friends.ts` to add six
+`src/server/dev/screenshot-friends.ts` to add ten
 fictional friends, event RSVPs, and recent friend activity to API responses.
+Events include friends who can't go, larger groups going to some events, and
+declined RSVP activity with reasons.
 Your profile also gets 18 future plans (12 Going and 6 Interested), spread over
 the next three months, plus past plans grouped across the last few weeks (up to four Attended and
 two Interested per week).

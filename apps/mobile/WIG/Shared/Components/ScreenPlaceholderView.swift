@@ -23,6 +23,22 @@ struct NativeLoadingView: View {
     var fillsAvailableSpace = true
 
     var body: some View {
+        Group {
+            if fillsAvailableSpace {
+                indicator
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // Center page loading against the whole presentation, even
+                    // when navigation or tab bars reserve different safe areas.
+                    .ignoresSafeArea(.container)
+            } else {
+                indicator
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    private var indicator: some View {
         VStack(spacing: 12) {
             ProgressView()
                 .controlSize(.regular)
@@ -32,11 +48,6 @@ struct NativeLoadingView: View {
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(.white.opacity(0.64))
         }
-        .frame(
-            maxWidth: .infinity,
-            maxHeight: fillsAvailableSpace ? .infinity : nil
-        )
-        .accessibilityAddTraits(.updatesFrequently)
     }
 }
 

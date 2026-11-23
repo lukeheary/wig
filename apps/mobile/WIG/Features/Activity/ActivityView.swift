@@ -122,7 +122,11 @@ struct ActivityView: View {
 
         case .loaded(let response):
             let activities = effectiveCityFilter(for: response).filtered(
-                selectedFilter.filtered(response.activities)
+                selectedFilter.filtered(
+                    selectedFilter == .upcoming
+                        ? response.upcomingActivities ?? response.activities
+                        : response.activities
+                )
                     .filter { selectedTypeFilter.matches($0.type) }
                     .filter { activity in
                         // A locally resolved request is replaced by a settled server
@@ -266,14 +270,15 @@ struct ActivityView: View {
             return [.city(city: "Boston", state: "MA")]
         }
 
-        var cities = response.activities.reduce(into: [ActivityCityFilter]()) { filters, activity in
+        let allActivities = response.activities + (response.upcomingActivities ?? [])
+        var cities = allActivities.reduce(into: [ActivityCityFilter]()) { filters, activity in
             guard let event = activity.event else {
                 return
             }
 
             let filter = ActivityCityFilter.city(
-                city: event.city,
-                state: event.state
+                city: event.metroAreaCity ?? event.city,
+                state: event.metroAreaState ?? event.state
             )
 
             guard !filters.contains(filter) else {
@@ -301,12 +306,12 @@ struct ActivityView: View {
         // page (Home / Places / Activity) wins here too — the tabs stay alive, so local
         // state would otherwise keep showing this page's own stale selection.
         if let sharedFilter = appSession.selectedCityContext.flatMap(ActivityCityFilter.init),
-           cities.contains(sharedFilter)
+           sharedFilter == .all || cities.contains(sharedFilter)
         {
             return sharedFilter
         }
 
-        if let selectedCityFilter, cities.contains(selectedCityFilter) {
+        if let selectedCityFilter, selectedCityFilter == .all || cities.contains(selectedCityFilter) {
             return selectedCityFilter
         }
 
@@ -690,8 +695,8 @@ private enum ActivityCityFilter: Hashable, Identifiable {
                     return true
                 }
 
-                return event.city.localizedCaseInsensitiveCompare(city) == .orderedSame &&
-                    event.state.localizedCaseInsensitiveCompare(state) == .orderedSame
+                return (event.metroAreaCity ?? event.city).localizedCaseInsensitiveCompare(city) == .orderedSame &&
+                    (event.metroAreaState ?? event.state).localizedCaseInsensitiveCompare(state) == .orderedSame
             }
         }
     }
@@ -1263,19 +1268,33 @@ struct ActivityAvatarView: View {
             )
 
             statusBadge
-                .offset(x: 5, y: 5)
+                .offset(x: 3, y: 3)
         }
     }
 
     private var statusBadge: some View {
         ZStack {
             Circle()
-                .fill(Color(red: 0.05, green: 0.06, blue: 0.08))
-                .frame(width: 22, height: 22)
+                .fill(badgeColor)
 
             Image(systemName: badgeSystemImage)
-                .font(.system(size: 11, weight: badgeWeight))
-                .foregroundStyle(badgeColor)
+                .font(.system(size: activity.type == .rsvpInterested ? 9 : 10, weight: badgeWeight))
+                .foregroundStyle(.black)
+        }
+        .frame(width: badgeDiameter, height: badgeDiameter)
+        .background {
+            Circle()
+                .fill(.black)
+                .padding(-3)
+        }
+    }
+
+    private var badgeDiameter: CGFloat {
+        switch activity.type {
+        case .rsvpGoing, .rsvpInterested, .rsvpNotGoing:
+            return 17
+        default:
+            return 18
         }
     }
 
@@ -1308,14 +1327,12 @@ struct ActivityAvatarView: View {
             return Color.yellow
         case .rsvpNotGoing:
             return Color.red
-        case .friendRequestReceived, .friendRequestAccepted:
-            return AppTheme.accentBlue
-        case .partnerRequestReceived:
-            return Color(red: 1.0, green: 0.43, blue: 0.66)
-        case .partnerRequestAccepted:
-            return Color(red: 1.0, green: 0.43, blue: 0.66)
-        case .supportTicketCreated:
-            return AppTheme.accentBlue
+        case .friendRequestReceived,
+             .friendRequestAccepted,
+             .partnerRequestReceived,
+             .partnerRequestAccepted,
+             .supportTicketCreated:
+            return .white
         }
     }
 

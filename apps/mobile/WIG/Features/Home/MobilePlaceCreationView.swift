@@ -1173,7 +1173,7 @@ struct GooglePlaceSearchSheet: View {
     @ViewBuilder
     private var content: some View {
         if viewModel.isLoading && viewModel.predictions.isEmpty {
-            NativeLoadingView()
+            NativeLoadingView(fillsAvailableSpace: false)
                 .frame(maxWidth: .infinity, minHeight: 220)
         } else if let loadError = viewModel.loadError, viewModel.predictions.isEmpty {
             ContentUnavailableView {

@@ -320,7 +320,7 @@ struct CompactUserListRowView: View {
     }
 }
 
-private extension View {
+extension View {
     @ViewBuilder
     func floatingGlassCircle() -> some View {
         if #available(iOS 26.1, *) {

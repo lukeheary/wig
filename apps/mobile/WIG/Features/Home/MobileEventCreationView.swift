@@ -22,6 +22,12 @@ struct MobileEventCreationView: View {
     private let creationKind: CreationKind
     private let onSeriesCompleted: (() -> Void)?
     private let onCompleted: ((EventFeedItem) -> Void)?
+    private let placeIconSize: CGFloat = 42
+    private let placeIconSpacing: CGFloat = 12
+    private let placeClearButtonWidth: CGFloat = 44
+    private let placeControlSpacing: CGFloat = 4
+    private let placeChevronWidth: CGFloat = 16
+    private let cardRowInsets = EdgeInsets(top: 20, leading: 20, bottom: 20, trailing: 20)
 
     @State private var activePlacePicker: PlacePickerKind?
     @State private var selectedCoverImageItem: PhotosPickerItem?
@@ -130,33 +136,46 @@ struct MobileEventCreationView: View {
         NavigationStack {
             Form {
                 coverImageSection
-                placeSections
                 detailsSection
-                locationSection
-                categoriesSection
+                dateTimeSection
                 if isEditingEventSeries || isCreatingEventSeries {
                     recurrenceSection
                 }
+                placeSections
+                categoriesSection
+                publishingSection
                 deleteSection
             }
             .environment(\.timeZone, scheduleTimeZone)
+            .scrollDismissesKeyboard(.interactively)
+            .listSectionSpacing(.compact)
             .scrollContentBackground(.hidden)
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
+                    Button {
                         dismiss()
+                    } label: {
+                        Text("Cancel")
+                            .fixedSize()
                     }
+                    .tint(.primary)
+                    .foregroundStyle(.primary)
                 }
 
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(submitButtonTitle) {
+                    Button {
                         Task {
                             await submit()
                         }
+                    } label: {
+                        Text(submitButtonTitle)
+                            .fixedSize()
                     }
+                    .tint(.primary)
+                    .foregroundStyle(.primary)
                     .disabled(isSubmitting || isLoadingCoverImage || isCoverImagePickerPresented)
                 }
             }
@@ -248,7 +267,7 @@ struct MobileEventCreationView: View {
     }
 
     private var coverImageSection: some View {
-        Section("Event Image") {
+        Section("Cover Image") {
             ZStack(alignment: .bottomLeading) {
                 // Keep the picker trigger and image viewer as sibling buttons.
                 // A PhotosPicker with an overlaid button can attempt competing
@@ -258,32 +277,57 @@ struct MobileEventCreationView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(isSubmitting || isLoadingCoverImage)
-                .accessibilityLabel(selectedCoverImage != nil || existingCoverImageURL != nil
+                .accessibilityLabel(hasCoverImage
                     ? "Change cover image" : "Add cover image")
 
-                if selectedCoverImage != nil || existingCoverImageURL != nil {
-                    Button {
+                if hasCoverImage {
+                    FloatingGlassIconButton(
+                        systemImage: "arrow.up.left.and.arrow.down.right",
+                        foregroundColor: .white,
+                        size: 42
+                    ) {
                         guard !isCoverImagePickerPresented, !isLoadingCoverImage else { return }
                         isCoverImageViewerPresented = true
-                    } label: {
-                        Image(systemName: "arrow.up.left.and.arrow.down.right")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 44, height: 44)
-                            .background(
-                                Circle()
-                                    .fill(.black.opacity(0.36))
-                                    .background(.ultraThinMaterial, in: Circle())
-                            )
-                            .overlay(
-                                Circle()
-                                    .strokeBorder(.white.opacity(0.18), lineWidth: 1)
-                            )
                     }
-                    .buttonStyle(.plain)
                     .accessibilityLabel("Preview cover image")
                     .disabled(isSubmitting || isLoadingCoverImage)
-                    .padding(14)
+                    .padding(12)
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if hasCoverImage {
+                    Menu {
+                        Button {
+                            openCoverImagePicker()
+                        } label: {
+                            Label {
+                                Text("Change Image")
+                            } icon: {
+                                coverImageMenuIcon("photo", color: .white)
+                            }
+                        }
+                        Button(role: .destructive) {
+                            removeCoverImage()
+                        } label: {
+                            Label {
+                                Text("Remove Image")
+                            } icon: {
+                                coverImageMenuIcon("trash", color: .systemRed)
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 42, height: 42)
+                            .contentShape(Circle())
+                            .floatingGlassCircle()
+                    }
+                    .tint(.white)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Cover image options")
+                    .disabled(isSubmitting || isLoadingCoverImage)
+                    .padding(12)
                 }
             }
             .overlay {
@@ -294,51 +338,64 @@ struct MobileEventCreationView: View {
                         .allowsHitTesting(false)
                 }
             }
-            .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
-
-            if selectedCoverImage != nil || existingCoverImageURL != nil {
-                InlineActionButton(title: "Remove Image", systemImage: "trash", role: .destructive) {
-                    coverImageLoadToken = UUID()
-                    selectedCoverImageItem = nil
-                    isLoadingCoverImage = false
-                    selectedCoverImage = nil
-                    selectedCoverImageData = nil
-                    existingCoverImageURL = nil
-                    isCoverImageViewerPresented = false
-                }
-                .disabled(isSubmitting)
-            }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
     }
 
+    private var hasCoverImage: Bool {
+        selectedCoverImage != nil || existingCoverImageURL != nil
+    }
+
+    private func coverImageMenuIcon(_ name: String, color: UIColor) -> Image {
+        // Menu actions bridge to UIKit; preserve the symbol's explicit color
+        // instead of letting the menu apply the app's accent tint.
+        let symbol = UIImage(systemName: name) ?? UIImage()
+        return Image(uiImage: symbol.withTintColor(color, renderingMode: .alwaysOriginal))
+    }
+
+    private func removeCoverImage() {
+        coverImageLoadToken = UUID()
+        selectedCoverImageItem = nil
+        isLoadingCoverImage = false
+        selectedCoverImage = nil
+        selectedCoverImageData = nil
+        existingCoverImageURL = nil
+        isCoverImageViewerPresented = false
+    }
+
     private var coverImagePreview: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(Color(uiColor: .secondarySystemGroupedBackground))
-            if let selectedCoverImage {
-                Image(uiImage: selectedCoverImage)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Preview artwork in the same square crop as the event page. Keep the
+        // empty picker compact so it doesn't push the form fields offscreen.
+        Color(uiColor: .secondarySystemGroupedBackground)
+            .aspectRatio(hasCoverImage ? 1 : 2, contentMode: .fit)
+            .overlay {
+                GeometryReader { proxy in
+                    Group {
+                        if let selectedCoverImage {
+                            Image(uiImage: selectedCoverImage)
+                                .resizable()
+                                .scaledToFill()
+                        } else if let existingCoverImageURL {
+                            RemoteImageView(url: existingCoverImageURL) { image in
+                                image.resizable().scaledToFill()
+                            } placeholder: {
+                                coverImagePlaceholder
+                            }
+                        } else {
+                            coverImagePlaceholder
+                        }
+                    }
+                    .frame(width: proxy.size.width, height: proxy.size.height)
                     .clipped()
-            } else if let existingCoverImageURL {
-                RemoteImageView(url: existingCoverImageURL) { image in
-                    image.resizable().scaledToFill()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .clipped()
-                } placeholder: {
-                    coverImagePlaceholder
                 }
-            } else {
-                coverImagePlaceholder
             }
-        }
-        .frame(height: 220)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(Color(uiColor: .separator).opacity(0.35), lineWidth: 1)
-        )
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder(.white.opacity(0.10), lineWidth: 1)
+            }
     }
 
     @MainActor
@@ -352,10 +409,11 @@ struct MobileEventCreationView: View {
     }
 
     private var placeSections: some View {
-        Section("Linked Places") {
+        Section("Place & Organizer") {
             placeSelectionSection(
                 selection: selectedVenue,
-                placeholderTitle: "Select Venue",
+                title: "Venue",
+                placeholderTitle: "Choose a venue",
                 systemImage: "building.2"
             ) {
                 activePlacePicker = .venue
@@ -365,31 +423,37 @@ struct MobileEventCreationView: View {
 
             placeSelectionSection(
                 selection: selectedOrganizer,
-                placeholderTitle: "Select Organizer (Optional)",
+                title: "Organizer",
+                placeholderTitle: "Choose an organizer (optional)",
                 systemImage: "person.badge.plus"
             ) {
                 activePlacePicker = .organizer
             } clearAction: {
                 selectedOrganizer = nil
             }
+
+            if locationSource == nil {
+                locationFields
+            }
         }
+        .disabled(isSubmitting)
     }
 
     private var locationSource: PlaceDetail? {
         selectedVenue ?? selectedOrganizer
     }
 
-    private var locationSection: some View {
-        Section("Location") {
-            ClearableInputField("Address", text: $address)
+    private var locationFields: some View {
+        Group {
+            ClearableInputField("Address", text: $address, rowInsets: cardRowInsets)
                 .textInputAutocapitalization(.words)
                 .autocorrectionDisabled()
 
-            ClearableInputField("City", text: $city)
+            ClearableInputField("City", text: $city, rowInsets: cardRowInsets)
                 .textInputAutocapitalization(.words)
                 .autocorrectionDisabled()
 
-            ClearableInputField("State", text: $state)
+            ClearableInputField("State", text: $state, rowInsets: cardRowInsets)
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()
         }
@@ -419,81 +483,97 @@ struct MobileEventCreationView: View {
         return calendar
     }
 
-    @ViewBuilder
     private var detailsSection: some View {
-        Section("Details") {
+        Section("Event Details") {
             VStack(alignment: .leading, spacing: 8) {
-                ClearableInputField(isSeriesForm ? "Series Title" : "Event Title", text: titleBinding)
+                ClearableInputField(
+                    isSeriesForm ? "Series Title" : "Event Title",
+                    text: titleBinding,
+                    placeholder: "Give it a name"
+                )
                     .textInputAutocapitalization(.words)
 
                 titleSuggestionsView
             }
+            .padding(.vertical, 6)
+            .padding(.horizontal, 4)
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Description")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.secondary)
-
-                TextEditor(text: $descriptionText)
-                    .frame(minHeight: 100)
-                    .scrollContentBackground(.hidden)
-                    .padding(.horizontal, 2)
+            PersistentFormField("Description") {
+                TextField("What should people know? (Optional)", text: $descriptionText, axis: .vertical)
+                    .lineLimit(3...)
+                    .accessibilityLabel("Description")
             }
+            .padding(.vertical, 6)
+            .padding(.horizontal, 4)
 
-            ClearableInputField("Event URL", text: $eventURLText)
+            ClearableInputField("Event URL", text: $eventURLText, placeholder: "https://… (optional)")
+                .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .padding(.top, 6)
+                .padding(.bottom, 14)
+                .padding(.horizontal, 4)
+        }
+    }
 
+    private var dateTimeSection: some View {
+        Section(isSeriesForm ? "Date & Time · First Event" : "Date & Time") {
+            scheduleRow("Starts", date: startDateBinding, time: $startAt)
+
+            Toggle("Add End Time", isOn: $hasEndAt)
+                .tint(AppTheme.accentBlue)
+
+            if hasEndAt {
+                scheduleRow("Ends", date: endDateBinding, time: $endAt)
+            }
+        }
+    }
+
+    private func scheduleRow(_ label: String, date: Binding<Date>, time: Binding<Date>) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                Text(label)
+                    .fixedSize()
+                Spacer(minLength: 0)
+                schedulePickers(label, date: date, time: time)
+                    .fixedSize()
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(label)
+                schedulePickers(label, date: date, time: time)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+    }
+
+    private func schedulePickers(_ label: String, date: Binding<Date>, time: Binding<Date>) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                DatePicker("\(label) date", selection: date, displayedComponents: [.date])
+                    .labelsHidden()
+                DatePicker("\(label) time", selection: time, displayedComponents: [.hourAndMinute])
+                    .labelsHidden()
+            }
+            .fixedSize()
+
+            VStack(alignment: .trailing, spacing: 6) {
+                DatePicker("\(label) date", selection: date, displayedComponents: [.date])
+                    .labelsHidden()
+                DatePicker("\(label) time", selection: time, displayedComponents: [.hourAndMinute])
+                    .labelsHidden()
+            }
+        }
+    }
+
+    private var publishingSection: some View {
+        Section("Publishing") {
             Picker("Status", selection: $selectedStatus) {
                 ForEach(EventStatus.allCases, id: \.self) { status in
                     Text(status.title).tag(status)
                 }
             }
         }
-
-        Section(isSeriesForm ? "First Event" : "Schedule") {
-            LabeledContent("Event Start") {
-                HStack(spacing: 6) {
-                    DatePicker(
-                        "Start Date",
-                        selection: startDateBinding,
-                        displayedComponents: [.date]
-                    )
-                    .labelsHidden()
-
-                    DatePicker(
-                        "Start Time",
-                        selection: $startAt,
-                        displayedComponents: [.hourAndMinute]
-                    )
-                    .labelsHidden()
-                }
-            }
-
-            Toggle("Add End Time", isOn: $hasEndAt)
-                .tint(AppTheme.accentBlue)
-
-            if hasEndAt {
-                LabeledContent("Event End") {
-                    HStack(spacing: 6) {
-                        DatePicker(
-                            "End Date",
-                            selection: endDateBinding,
-                            displayedComponents: [.date]
-                        )
-                        .labelsHidden()
-
-                        DatePicker(
-                            "End Time",
-                            selection: $endAt,
-                            displayedComponents: [.hourAndMinute]
-                        )
-                        .labelsHidden()
-                    }
-                }
-            }
-        }
-
     }
 
     private var recurrenceSection: some View {
@@ -517,9 +597,9 @@ struct MobileEventCreationView: View {
                         .foregroundStyle(.secondary)
 
                     LazyVGrid(
-                        columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4),
+                        columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4),
                         alignment: .leading,
-                        spacing: 8
+                        spacing: 10
                     ) {
                         ForEach(Self.weekdayOptions, id: \.index) { option in
                             Button {
@@ -532,13 +612,15 @@ struct MobileEventCreationView: View {
                                     .padding(.vertical, 10)
                                     .background(
                                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                            .fill(recurrenceDaysOfWeek.contains(option.index) ? AppTheme.accentBlue : Color(uiColor: .secondarySystemGroupedBackground))
+                                            .fill(recurrenceDaysOfWeek.contains(option.index) ? AppTheme.accentBlue : Color.white.opacity(0.06))
                                     )
                             }
                             .buttonStyle(.plain)
+                            .accessibilityAddTraits(recurrenceDaysOfWeek.contains(option.index) ? .isSelected : [])
                         }
                     }
                 }
+                .listRowInsets(cardRowInsets)
             } else if recurrenceFrequency == .monthly {
                 Text(monthlyRecurrenceSummary)
                     .font(.system(size: 14, weight: .medium))
@@ -609,15 +691,16 @@ struct MobileEventCreationView: View {
                                     .frame(maxWidth: .infinity)
                                     .background(
                                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                            .fill(selectedCategoryKeys.contains(category.key) ? AppTheme.accentBlue : Color(uiColor: .secondarySystemGroupedBackground))
+                                            .fill(selectedCategoryKeys.contains(category.key) ? AppTheme.accentBlue : Color.white.opacity(0.06))
                                     )
                             }
                             .buttonStyle(.plain)
+                            .accessibilityAddTraits(selectedCategoryKeys.contains(category.key) ? .isSelected : [])
                         }
                     }
                 }
             }
-
+            .listRowInsets(EdgeInsets(top: 20, leading: 20, bottom: 12, trailing: 20))
         }
     }
 
@@ -657,37 +740,51 @@ struct MobileEventCreationView: View {
 
     private func placeSelectionSection(
         selection: PlaceDetail?,
+        title: String,
         placeholderTitle: String,
         systemImage: String,
         onSelect: @escaping () -> Void,
         clearAction: @escaping () -> Void
     ) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        HStack(spacing: placeControlSpacing) {
             Button(action: onSelect) {
-                HStack(spacing: 12) {
+                HStack(spacing: placeIconSpacing) {
                     placeIcon(selection: selection, placeholderSystemImage: systemImage)
 
                     Text(selection?.name ?? placeholderTitle)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(selection == nil ? .secondary : .primary)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     Spacer(minLength: 0)
 
                     Image(systemName: "chevron.right")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.tertiary)
+                        .frame(width: placeChevronWidth)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
             if selection != nil {
-                InlineActionButton(title: "Clear", systemImage: "xmark", role: .destructive) {
-                    clearAction()
+                Button(action: clearAction) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 18))
+                        .foregroundStyle(.tertiary)
+                        .frame(width: placeClearButtonWidth, height: 44)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remove \(title.lowercased())")
+            } else {
+                Color.clear
+                    .frame(width: placeClearButtonWidth, height: 44)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
         }
+        .listRowInsets(cardRowInsets)
     }
 
     private func placeIcon(selection: PlaceDetail?, placeholderSystemImage: String) -> some View {
@@ -707,7 +804,7 @@ struct MobileEventCreationView: View {
                 placeholderPlaceIcon(systemImage: placeholderSystemImage)
             }
         }
-        .frame(width: 42, height: 42)
+        .frame(width: placeIconSize, height: placeIconSize)
         .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
     }
 
@@ -1718,10 +1815,16 @@ private enum ActiveAlert: Identifiable {
 
 struct PersistentFormField<Content: View>: View {
     let title: String
+    let rowInsets: EdgeInsets
     @ViewBuilder let content: () -> Content
 
-    init(_ title: String, @ViewBuilder content: @escaping () -> Content) {
+    init(
+        _ title: String,
+        rowInsets: EdgeInsets = EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16),
+        @ViewBuilder content: @escaping () -> Content
+    ) {
         self.title = title
+        self.rowInsets = rowInsets
         self.content = content
     }
 
@@ -1733,23 +1836,32 @@ struct PersistentFormField<Content: View>: View {
 
             content()
         }
-        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+        .listRowInsets(rowInsets)
     }
 }
 
 struct ClearableInputField: View {
     let title: String
+    let placeholder: String
+    let rowInsets: EdgeInsets
     @Binding var text: String
 
-    init(_ title: String, text: Binding<String>) {
+    init(
+        _ title: String,
+        text: Binding<String>,
+        placeholder: String = "",
+        rowInsets: EdgeInsets = EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16)
+    ) {
         self.title = title
+        self.placeholder = placeholder
+        self.rowInsets = rowInsets
         _text = text
     }
 
     var body: some View {
-        PersistentFormField(title) {
+        PersistentFormField(title, rowInsets: rowInsets) {
             HStack(spacing: 8) {
-                TextField("", text: $text)
+                TextField(placeholder, text: $text)
                     .accessibilityLabel(title)
 
                 if !text.isEmpty {
@@ -1765,38 +1877,6 @@ struct ClearableInputField: View {
                 }
             }
         }
-    }
-}
-
-private struct InlineActionButton: View {
-    let title: String
-    let systemImage: String
-    let role: ButtonRole?
-    let action: () -> Void
-
-    var body: some View {
-        Button(role: role, action: action) {
-            Label(title, systemImage: systemImage)
-                .font(.system(size: 13, weight: .semibold))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(
-                    Capsule()
-                        .fill(backgroundColor)
-                )
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(foregroundColor)
-    }
-
-    private var foregroundColor: Color {
-        role == .destructive ? .red : AppTheme.accentBlue
-    }
-
-    private var backgroundColor: Color {
-        role == .destructive
-            ? Color.red.opacity(0.10)
-            : AppTheme.accentBlue.opacity(0.12)
     }
 }
 
@@ -1981,7 +2061,7 @@ private struct PlaceLookupSheet: View {
     @ViewBuilder
     private var content: some View {
         if viewModel.isLoading && viewModel.places.isEmpty {
-            NativeLoadingView()
+            NativeLoadingView(fillsAvailableSpace: false)
                 .frame(maxWidth: .infinity, minHeight: 220)
         } else if viewModel.places.isEmpty {
             ContentUnavailableView {

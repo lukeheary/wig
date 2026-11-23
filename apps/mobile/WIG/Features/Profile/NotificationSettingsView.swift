@@ -12,34 +12,33 @@ enum NotificationPreferenceKey: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .pushEnabled: "Push Notifications"
-        case .friendsGoing: "Friends Going to Events"
-        case .friendsInterested: "Friends Interested in Events"
-        case .friendRequests: "Friend Requests"
-        case .friendRequestAccepted: "Friend Request Accepted"
-        case .partnerRequests: "Partner Requests"
-        case .partnerRequestAccepted: "Partner Request Accepted"
-        case .partnerRsvps: "Partner RSVPs"
-        case .goingReminders: "Going Reminders"
-        case .interestedReminders: "Interested Reminders"
+        case .friendsGoing: "Going"
+        case .friendsInterested: "Interested"
+        case .friendRequests: "New Requests"
+        case .friendRequestAccepted: "Accepted Requests"
+        case .partnerRequests: "New Requests"
+        case .partnerRequestAccepted: "Accepted Requests"
+        case .partnerRsvps: "Shared RSVPs"
+        case .goingReminders: "Events You’re Going To"
+        case .interestedReminders: "Events You’re Interested In"
         case .eventChanges: "Event Changes"
         case .supportUpdates: "Support Updates"
         }
     }
 
-    var detail: String {
+    var detail: String? {
         switch self {
-        case .pushEnabled: "Receive push alerts from Who Is Going. Requests and activity remain available in the app when alerts are off."
-        case .friendsGoing: "When a friend says they’re going to an event."
-        case .friendsInterested: "When a friend says they’re interested in an event."
-        case .friendRequests: "When someone adds you as a friend."
-        case .friendRequestAccepted: "When someone accepts your friend request."
-        case .partnerRequests: "When someone sends you a partner request."
-        case .partnerRequestAccepted: "When someone accepts your partner request."
-        case .partnerRsvps: "When your partner RSVPs for both of you."
-        case .goingReminders: "Reminders for events you’re Going to: 1 PM on the day for events starting at 5 PM or later, or 8 PM the evening before for earlier events. Uses the event’s time zone."
-        case .interestedReminders: "Reminders for events you’re Interested in, with the same timing as Going reminders."
-        case .eventChanges: "Updates, cancellations, postponements, and rescheduling for events you’re Going to or Interested in."
-        case .supportUpdates: "Updates to a support request you submitted."
+        case .pushEnabled: "Activity stays in the app when alerts are off."
+        case .friendsGoing: "When friends say they’re going."
+        case .friendsInterested: "When friends are interested in an event."
+        case .friendRequests: "Someone sends you a friend request."
+        case .friendRequestAccepted: "Someone accepts your friend request."
+        case .partnerRequests: "Someone sends you a partner request."
+        case .partnerRequestAccepted: "Someone accepts your partner request."
+        case .partnerRsvps: "Your partner RSVPs for both of you."
+        case .goingReminders, .interestedReminders: nil
+        case .eventChanges: "Changes or cancellations for your events."
+        case .supportUpdates: "Updates to your support requests."
         }
     }
 }
@@ -135,7 +134,7 @@ struct MobileMutedPeopleResponse: Decodable {
 private final class NotificationSettingsViewModel: ObservableObject {
     @Published var preferences: MobileNotificationPreferences?
     @Published var isSaving = false
-    @Published var isLoading = false
+    @Published var isLoading = true
     @Published var errorMessage: String?
     private var loadToken = UUID()
 
@@ -182,77 +181,82 @@ struct NotificationSettingsView: View {
     @State private var hasLoadedAuthorization = false
 
     var body: some View {
-        Form {
-            if let preferences = viewModel.preferences {
-                Section {
-                    preferenceToggle(.pushEnabled)
-                    if viewModel.isSaving {
-                        HStack(spacing: 8) {
-                            ProgressView()
-                            Text("Saving…").foregroundStyle(.secondary)
+        Group {
+            if viewModel.preferences == nil && viewModel.isLoading {
+                NativeLoadingView()
+            } else {
+                Form {
+                    if let preferences = viewModel.preferences {
+                        Section {
+                            preferenceToggle(.pushEnabled)
+                            if viewModel.isSaving {
+                                HStack(spacing: 8) {
+                                    ProgressView()
+                                    Text("Saving…").foregroundStyle(.secondary)
+                                }
+                            }
+                        } footer: {
+                            Text("Applies to all your devices.")
                         }
-                    }
-                } footer: {
-                    Text("These choices apply to your account on every device. Sounds, banners, and badges can also be managed in iPhone Settings.")
-                }
-                Section("On This iPhone") {
-                    if hasLoadedAuthorization {
-                        Text(authorizationStatus == .denied ? "Notifications are disabled in iPhone Settings." :
-                            authorizationStatus == .notDetermined ? "Push permission hasn’t been requested yet." : "Notifications are allowed on this iPhone.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                        if authorizationStatus == .notDetermined {
-                            Button("Enable on This iPhone") { Task { await requestPermission() } }
-                        } else {
-                            Button("Open iPhone Settings") {
-                                guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
-                                UIApplication.shared.open(url)
+                        Section("On This iPhone") {
+                            if hasLoadedAuthorization {
+                                Text(authorizationStatus == .denied ? "Notifications are off." :
+                                    authorizationStatus == .notDetermined ? "Notifications aren’t enabled yet." : "Notifications are allowed.")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                if authorizationStatus == .notDetermined {
+                                    Button("Enable Notifications") { Task { await requestPermission() } }
+                                } else {
+                                    Button("Open iPhone Settings") {
+                                        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+                                        UIApplication.shared.open(url)
+                                    }
+                                }
+                            } else {
+                                ProgressView()
                             }
                         }
-                    } else {
-                        ProgressView()
-                    }
-                }
-                Section("Event Reminders") {
-                    preferenceToggle(.goingReminders)
-                    preferenceToggle(.interestedReminders)
-                }
-                .disabled(!preferences.pushEnabled)
-                Section("Friends") {
-                    ForEach([NotificationPreferenceKey.friendsGoing, .friendsInterested, .friendRequests, .friendRequestAccepted]) {
-                        preferenceToggle($0)
-                    }
-                }
-                .disabled(!preferences.pushEnabled)
-                Section("Partner") {
-                    ForEach([NotificationPreferenceKey.partnerRequests, .partnerRequestAccepted, .partnerRsvps]) {
-                        preferenceToggle($0)
-                    }
-                }
-                .disabled(!preferences.pushEnabled)
-                Section {
-                    NavigationLink {
-                        MutedPeopleView()
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Muted People")
-                            Text("Manage friends whose event RSVP alerts you’ve muted.")
-                                .font(.footnote).foregroundStyle(.secondary)
+                        Section("Event Reminders") {
+                            preferenceToggle(.goingReminders)
+                            preferenceToggle(.interestedReminders)
+                            DisclosureGroup("When reminders arrive") {
+                                Text("Events starting at 5 PM or later: 1 PM that day. Earlier events: 8 PM the night before. Times follow the event’s time zone.")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
+                        .disabled(!preferences.pushEnabled)
+                        Section("Friends") {
+                            ForEach([NotificationPreferenceKey.friendsGoing, .friendsInterested, .friendRequests, .friendRequestAccepted]) {
+                                preferenceToggle($0)
+                            }
+                        }
+                        .disabled(!preferences.pushEnabled)
+                        Section("Partner") {
+                            ForEach([NotificationPreferenceKey.partnerRequests, .partnerRequestAccepted, .partnerRsvps]) {
+                                preferenceToggle($0)
+                            }
+                        }
+                        .disabled(!preferences.pushEnabled)
+                        Section {
+                            NavigationLink {
+                                MutedPeopleView()
+                            } label: {
+                                Text("Muted People")
+                            }
+                        }
+                        Section {
+                            forActivityOnly(.eventChanges)
+                            forActivityOnly(.supportUpdates)
+                        } header: {
+                            Text("Activity Only")
+                        } footer: {
+                            Text("These appear in Activity, without push alerts.")
+                        }
+                    } else {
+                        Button("Try Again") { Task { await viewModel.load(using: apiClient) } }
                     }
                 }
-                Section {
-                    forActivityOnly(.eventChanges)
-                    forActivityOnly(.supportUpdates)
-                } header: {
-                    Text("Also in Activity")
-                } footer: {
-                    Text("Event changes and support updates currently appear in Activity without push alerts.")
-                }
-            } else if viewModel.isLoading {
-                ProgressView("Loading settings…")
-            } else {
-                Button("Try Loading Settings Again") { Task { await viewModel.load(using: apiClient) } }
             }
         }
         .modifier(ProfileSettingsPageChrome(title: "Notification Settings"))
@@ -277,7 +281,9 @@ struct NotificationSettingsView: View {
         )) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(key.title)
-                Text(key.detail).font(.footnote).foregroundStyle(.secondary)
+                if let detail = key.detail {
+                    Text(detail).font(.footnote).foregroundStyle(.secondary)
+                }
             }
         }
         .tint(AppTheme.accentBlue)
@@ -286,12 +292,10 @@ struct NotificationSettingsView: View {
 
     private func forActivityOnly(_ key: NotificationPreferenceKey) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(key.title)
-                Spacer()
-                Text("In Activity").font(.caption).foregroundStyle(.secondary)
+            Text(key.title)
+            if let detail = key.detail {
+                Text(detail).font(.footnote).foregroundStyle(.secondary)
             }
-            Text(key.detail).font(.footnote).foregroundStyle(.secondary)
         }
     }
 
@@ -316,38 +320,42 @@ private struct MutedPeopleView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var users: [MobileMutedPerson] = []
     @State private var hasLoaded = false
-    @State private var isLoading = false
+    @State private var isLoading = true
     @State private var unmutingID: String?
     @State private var errorMessage: String?
     @State private var loadToken = UUID()
 
     var body: some View {
-        Form {
-            Section {
-                Text("Muted friends’ event RSVP alerts are silenced. Their activity remains visible in the app.")
-                    .font(.subheadline).foregroundStyle(.secondary)
-            }
-            Section {
-                if isLoading && !hasLoaded {
-                    ProgressView("Loading muted people…")
-                } else if users.isEmpty && hasLoaded {
-                    Text("No muted people").foregroundStyle(.secondary)
-                } else if !hasLoaded {
-                    Button("Try Again") { Task { await load() } }
-                }
-                ForEach(users) { user in
-                    HStack(spacing: 12) {
-                        UserAvatarView(imageURL: user.avatarImageUrl, name: user.name, size: 40, identityKey: user.id)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(user.name)
-                            Text("@\(user.username)").font(.footnote).foregroundStyle(.secondary)
+        Group {
+            if isLoading && !hasLoaded {
+                NativeLoadingView()
+            } else {
+                Form {
+                    Section {
+                        Text("No RSVP alerts from these people. You’ll still see their activity.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Section {
+                        if users.isEmpty && hasLoaded {
+                            Text("No muted people").foregroundStyle(.secondary)
+                        } else if !hasLoaded {
+                            Button("Try Again") { Task { await load() } }
                         }
-                        Spacer()
-                        Button(unmutingID == user.id ? "Unmuting…" : "Unmute") {
-                            Task { await unmute(user) }
+                        ForEach(users) { user in
+                            HStack(spacing: 12) {
+                                UserAvatarView(imageURL: user.avatarImageUrl, name: user.name, size: 40, identityKey: user.id)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(user.name)
+                                    Text("@\(user.username)").font(.footnote).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button(unmutingID == user.id ? "Unmuting…" : "Unmute") {
+                                    Task { await unmute(user) }
+                                }
+                                .buttonStyle(.borderless)
+                                .disabled(unmutingID != nil)
+                            }
                         }
-                        .buttonStyle(.borderless)
-                        .disabled(unmutingID != nil)
                     }
                 }
             }
@@ -397,6 +405,7 @@ struct ProfileSettingsPageChrome: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scrollContentBackground(.hidden)
+            .contentMargins(.bottom, 24, for: .scrollContent)
             .background(Color.black.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .navigationBarBackButtonHidden()
