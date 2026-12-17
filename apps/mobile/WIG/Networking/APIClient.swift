@@ -90,12 +90,20 @@ struct APIClient: Sendable {
         APIClient(baseURL: baseURL, tokenProvider: tokenProvider)
     }
 
+    enum EventFeedScope: String, Sendable {
+        case all, week, updates
+    }
+
     static func mobileEventsPreview(
         startDate: Date? = nil,
         endDate: Date? = nil,
-        limit: Int = 20
+        limit: Int = 20,
+        scope: EventFeedScope = .all
     ) -> Endpoint<MobileEventsResponse> {
-        var queryItems = [URLQueryItem(name: "limit", value: String(limit))]
+        var queryItems = [
+            URLQueryItem(name: "limit", value: String(limit)),
+            URLQueryItem(name: "scope", value: scope.rawValue),
+        ]
 
         if let startDate {
             queryItems.append(URLQueryItem(name: "startDate", value: ISO8601DateFormatter.wigStandard.string(from: startDate)))

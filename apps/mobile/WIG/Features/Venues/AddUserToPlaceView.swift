@@ -33,12 +33,12 @@ struct AddUserToPlaceView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    SheetActionButton(kind: .cancel) { dismiss() }
                 }
 
-                ToolbarItem(placement: .confirmationAction) {
+                SheetConfirmationToolbarItem(placement: .confirmationAction) {
                     if viewModel.selectedUser != nil {
-                        Button("Add") {
+                        SheetActionButton(kind: .confirm, title: "Add") {
                             Task {
                                 let success = await viewModel.submit(slug: placeSlug, using: apiClient)
                                 if success {
@@ -51,7 +51,7 @@ struct AddUserToPlaceView: View {
                     }
                 }
             }
-            .alert("Couldn't Add User", isPresented: $viewModel.showError) {
+            .appAlert("Couldn't Add User", isPresented: $viewModel.showError) {
                 Button("OK") {}
             } message: {
                 Text(viewModel.errorMessage ?? "Please try again.")

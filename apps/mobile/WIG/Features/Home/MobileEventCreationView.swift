@@ -155,28 +155,14 @@ struct MobileEventCreationView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Text("Cancel")
-                            .fixedSize()
-                    }
-                    .tint(.primary)
-                    .foregroundStyle(.primary)
+                    SheetActionButton(kind: .cancel) { dismiss() }
                 }
 
-                ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        Task {
-                            await submit()
-                        }
-                    } label: {
-                        Text(submitButtonTitle)
-                            .fixedSize()
+                SheetConfirmationToolbarItem(placement: .confirmationAction) {
+                    SheetActionButton(kind: .confirm, title: submitButtonTitle) {
+                        Task { await submit() }
                     }
-                    .tint(.primary)
-                    .foregroundStyle(.primary)
-                    .disabled(isSubmitting || isLoadingCoverImage || isCoverImagePickerPresented)
+                    .disabled(!canSubmit)
                 }
             }
             .task {
@@ -229,7 +215,7 @@ struct MobileEventCreationView: View {
                     applyDefaultRecurrenceDayIfNeeded()
                 }
             }
-            .alert(item: $activeAlert) { alert in
+            .appAlert(item: $activeAlert) { alert in
                 switch alert {
                 case .error(let message):
                     return Alert(
@@ -937,6 +923,23 @@ struct MobileEventCreationView: View {
         }
     }
 
+    private var canSubmit: Bool {
+        guard !isSubmitting, !isLoadingCoverImage, !isCoverImagePickerPresented,
+              !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              (cleaned(locationSource?.city) ?? cleaned(city)) != nil,
+              let finalState = cleaned(locationSource?.state) ?? cleaned(state),
+              finalState.count == 2,
+              !hasEndAt || endAt > startAt else { return false }
+
+        if isSeriesForm {
+            if recurrenceFrequency == .weekly && recurrenceDaysOfWeek.isEmpty { return false }
+            if hasSeriesEndDate && scheduleCalendar.startOfDay(for: seriesEndDate)
+                < scheduleCalendar.startOfDay(for: startAt) { return false }
+        }
+        let eventURL = eventURLText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return eventURL.isEmpty || URL(string: eventURL) != nil
+    }
+
     private func submit() async {
         guard !isSubmitting, !isLoadingCoverImage, !isCoverImagePickerPresented else {
             return
@@ -1190,15 +1193,6 @@ struct MobileEventCreationView: View {
     }
 
     private var submitButtonTitle: String {
-        if isSubmitting {
-            switch mode {
-            case .create:
-                return isCreatingEventSeries ? "Creating Series..." : "Creating..."
-            case .edit, .editSeries:
-                return "Saving..."
-            }
-        }
-
         switch mode {
         case .create:
             return isCreatingEventSeries ? "Create Series" : "Create"
@@ -2044,7 +2038,7 @@ private struct PlaceLookupSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
+                    SheetActionButton(kind: .cancel) {
                         dismiss()
                     }
                 }

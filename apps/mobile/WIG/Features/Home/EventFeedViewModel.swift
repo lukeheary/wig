@@ -24,6 +24,10 @@ final class EventFeedViewModel: ObservableObject {
         let cacheIdentity: String
     }
 
+    private static let diskCache = EventFeedDiskCache()
+    private static var cacheGeneration = UUID()
+    private var activeCacheIdentity: String?
+
     private static var preloadedResponses = [LoadKey: MobileEventsResponse]()
     private static var fetchedAt = [LoadKey: Date]()
     private static var inFlightLoads = [LoadKey: Task<MobileEventsResponse, Error>]()
@@ -64,6 +68,8 @@ final class EventFeedViewModel: ObservableObject {
     }
 
     static func invalidateSharedCache() {
+        cacheGeneration = UUID()
+        diskCache.remove()
         preloadedResponses.removeAll()
         fetchedAt.removeAll()
         inFlightLoads.values.forEach { $0.cancel() }
@@ -107,8 +113,35 @@ final class EventFeedViewModel: ObservableObject {
     ) async {
         let cacheKey = Self.cacheKey(for: weekStart)
         let loadKey = LoadKey(weekStart: cacheKey, cacheIdentity: cacheIdentity)
+        let generation = Self.cacheGeneration
+        let diskIdentity = [
+            AppConfig.shared.apiBaseURL.absoluteString,
+            AppConfig.shared.clerkPublishableKey,
+            cacheIdentity,
+        ].joined(separator: "|")
+        if activeCacheIdentity != diskIdentity {
+            responsesByWeek.removeAll()
+            currentUserLocation = nil
+            feedTimeZoneIdentifier = nil
+            state = .idle
+            activeCacheIdentity = diskIdentity
+        }
 
-        if !forceRefresh, let cachedResponse = responsesByWeek[cacheKey] {
+        // Restore on a background queue before waiting on the network. A disk
+        // snapshot is deliberately never marked fresh: every launch revalidates.
+        if responsesByWeek[cacheKey] == nil, Self.preloadedResponses[loadKey] == nil,
+           let snapshot = await Self.diskCache.read(identity: diskIdentity, weekStart: cacheKey) {
+            guard generation == Self.cacheGeneration, activeCacheIdentity == diskIdentity,
+                  !Task.isCancelled else { return }
+            let restored = Self.preloadedResponses[loadKey] ?? snapshot
+            responsesByWeek[cacheKey] = restored
+            rememberCurrentUserLocation(from: restored)
+            state = .loaded(restored)
+        }
+        guard generation == Self.cacheGeneration, activeCacheIdentity == diskIdentity,
+              !Task.isCancelled else { return }
+
+        if !forceRefresh, Self.fetchedAt[loadKey] != nil, let cachedResponse = responsesByWeek[cacheKey] {
             rememberCurrentUserLocation(from: cachedResponse)
             state = .loaded(cachedResponse)
             return
@@ -134,7 +167,8 @@ final class EventFeedViewModel: ObservableObject {
 
             do {
                 let response = try await inFlightLoad.value
-                guard Self.loadGenerations[loadKey] == inFlightToken else {
+                guard Self.loadGenerations[loadKey] == inFlightToken,
+                      activeCacheIdentity == diskIdentity else {
                     return
                 }
 
@@ -143,7 +177,8 @@ final class EventFeedViewModel: ObservableObject {
                 rememberCurrentUserLocation(from: response)
                 state = .loaded(response)
             } catch {
-                if responsesByWeek.isEmpty {
+                if responsesByWeek.isEmpty, activeCacheIdentity == diskIdentity,
+                   generation == Self.cacheGeneration {
                     state = .failed(error.localizedDescription)
                 }
             }
@@ -171,7 +206,8 @@ final class EventFeedViewModel: ObservableObject {
                     APIClient.mobileEventsPreview(
                         startDate: requestStartDate,
                         endDate: weekEnd,
-                        limit: 500
+                        limit: 500,
+                        scope: .week
                     )
                 )
             }
@@ -179,17 +215,21 @@ final class EventFeedViewModel: ObservableObject {
             Self.loadGenerations[loadKey] = token
 
             let response = try await loadTask.value
-            guard Self.loadGenerations[loadKey] == token else {
+            guard Self.loadGenerations[loadKey] == token,
+                  activeCacheIdentity == diskIdentity else {
                 return
             }
 
             responsesByWeek[cacheKey] = response
             Self.preloadedResponses[loadKey] = response
             Self.fetchedAt[loadKey] = .now
+            if cacheKey == Self.cacheKey(for: Self.startOfWeek(for: .now)) {
+                Self.diskCache.write(response, identity: diskIdentity, weekStart: cacheKey)
+            }
             rememberCurrentUserLocation(from: response)
             state = .loaded(response)
         } catch {
-            if shouldShowFullScreenLoading,
+            if shouldShowFullScreenLoading, activeCacheIdentity == diskIdentity,
                Self.loadGenerations[loadKey] == token {
                 state = .failed(error.localizedDescription)
             }
@@ -202,6 +242,45 @@ final class EventFeedViewModel: ObservableObject {
             // Keep the generation after completion: other consumers of the same
             // task may resume after its creator has removed the in-flight task.
         }
+    }
+
+    // Keep the full carousel in the next launch's disk snapshot, without making
+    // the first weekly response wait for it. Ignore updates for a replaced feed.
+    func mergeLatest(
+        from updates: MobileEventsResponse,
+        into expected: MobileEventsResponse,
+        weekStart: Date,
+        cacheIdentity: String
+    ) {
+        let key = Self.cacheKey(for: weekStart)
+        let loadKey = LoadKey(weekStart: key, cacheIdentity: cacheIdentity)
+        let identity = [AppConfig.shared.apiBaseURL.absoluteString,
+                        AppConfig.shared.clerkPublishableKey, cacheIdentity].joined(separator: "|")
+        guard activeCacheIdentity == identity,
+              responsesByWeek[key] == expected,
+              Self.preloadedResponses[loadKey] == expected,
+              let latest = updates.latestFromPlaces else { return }
+        let merged = MobileEventsResponse(
+            events: expected.events,
+            latestFromFollows: updates.latestFromFollows,
+            latestFromPlaces: latest,
+            hasFollowedPlaces: updates.hasFollowedPlaces,
+            availableCities: expected.availableCities,
+            currentUserLocation: expected.currentUserLocation,
+            feedTimeZone: expected.feedTimeZone,
+            latestFromPlacesPending: false
+        )
+        responsesByWeek[key] = merged
+        Self.preloadedResponses[loadKey] = merged
+        state = .loaded(merged)
+        if key == Self.cacheKey(for: Self.startOfWeek(for: .now)) {
+            Self.diskCache.write(merged, identity: identity, weekStart: key)
+        }
+    }
+
+    func hasInFlightResponse(for weekStart: Date, cacheIdentity: String) -> Bool {
+        let key = LoadKey(weekStart: Self.cacheKey(for: weekStart), cacheIdentity: cacheIdentity)
+        return Self.inFlightLoads[key] != nil
     }
 
     // A quick return to Home should reuse the feed, while social screens refresh separately.
@@ -300,5 +379,56 @@ private enum EventFeedError: LocalizedError {
 
     var errorDescription: String? {
         "Couldn't calculate the selected week."
+    }
+}
+
+// One bounded snapshot, scoped to the account and environment. All file access
+// and Codable work runs off the main actor; serial ordering prevents a pending
+// write from resurrecting data after a visibility/settings invalidation.
+private final class EventFeedDiskCache: @unchecked Sendable {
+    private struct Snapshot: Codable {
+        let identity: String
+        let weekStart: Date
+        let savedAt: Date
+        let response: MobileEventsResponse
+    }
+
+    private let queue = DispatchQueue(label: "wig.event-feed-cache", qos: .userInitiated)
+    private let fileURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)
+        .first?.appendingPathComponent("event-feed-v1.json")
+
+    func read(identity: String, weekStart: Date) async -> MobileEventsResponse? {
+        await withCheckedContinuation { continuation in
+            queue.async { [self] in
+                guard let fileURL,
+                      let data = try? Data(contentsOf: fileURL),
+                      let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data),
+                      snapshot.identity == identity,
+                      snapshot.weekStart == weekStart,
+                      (0..<86_400).contains(Date.now.timeIntervalSince(snapshot.savedAt)) else {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                continuation.resume(returning: snapshot.response)
+            }
+        }
+    }
+
+    func write(_ response: MobileEventsResponse, identity: String, weekStart: Date) {
+        let snapshot = Snapshot(identity: identity, weekStart: weekStart, savedAt: .now, response: response)
+        queue.async { [self] in
+            guard let fileURL, let data = try? JSONEncoder().encode(snapshot) else { return }
+            try? FileManager.default.createDirectory(
+                at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true
+            )
+            try? data.write(to: fileURL, options: .atomic)
+        }
+    }
+
+    func remove() {
+        queue.async { [self] in
+            guard let fileURL else { return }
+            try? FileManager.default.removeItem(at: fileURL)
+        }
     }
 }

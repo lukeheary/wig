@@ -8,6 +8,7 @@ struct MobileEventsResponse: Codable, Hashable, Sendable {
     let availableCities: [EventCity]
     let currentUserLocation: EventCity?
     let feedTimeZone: String?
+    var latestFromPlacesPending: Bool? = nil
 }
 
 struct MobileEventReviewPromptResponse: Decodable, Hashable, Sendable {

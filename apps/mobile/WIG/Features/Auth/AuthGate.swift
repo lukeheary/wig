@@ -13,15 +13,8 @@ enum MobileProfileFormMode {
 
     var title: String {
         switch self {
-        case .onboarding: "Complete your profile"
+        case .onboarding: "Complete Your Profile"
         case .editing: "Edit Profile"
-        }
-    }
-
-    var subtitle: String? {
-        switch self {
-        case .onboarding: "Tell us a little about yourself to finish setting up your account."
-        case .editing: nil
         }
     }
 }
@@ -183,7 +176,7 @@ private struct DeleteAccountVerificationSheet: View {
                             .foregroundStyle(.white.opacity(0.78))
 
                         TextField("DELETE", text: $confirmationText)
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.body.weight(.semibold))
                             .foregroundStyle(.white)
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
@@ -242,7 +235,7 @@ private struct DeleteAccountVerificationSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
+                    SheetActionButton(kind: .cancel) {
                         dismiss()
                     }
                     .foregroundStyle(.white)
@@ -427,6 +420,7 @@ struct MobileOnboardingView: View {
     @State private var dateOfBirth: Date?
     @State private var birthdayPickerDate: Date
     @State private var didSelectBirthday: Bool
+    @State private var didValidateUsername = false
     @State private var errorMessage: String?
     @State private var isCitySearchPresented = false
     @State private var isBirthdayPickerPresented = false
@@ -435,22 +429,45 @@ struct MobileOnboardingView: View {
     @State private var isDeleteAccountVerificationPresented = false
     @State private var headerOpacity: CGFloat = 1
     @State private var analyticsStartDate: Date?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var focusedInput: OnboardingInputField?
 
     private var normalizedUsername: String {
         username.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
+    private var usernameValidationMessage: String? {
+        didValidateUsername && !Self.isValidUsername(normalizedUsername)
+            ? "Use 3–20 characters: letters, numbers, and underscores."
+            : nil
+    }
+
     private var canSubmit: Bool {
         !firstName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
             !lastName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-            Self.isValidUsername(normalizedUsername) &&
+            (mode == .editing ? Self.isValidUsername(normalizedUsername) : !normalizedUsername.isEmpty) &&
             !city.isEmpty &&
             state.count == 2 &&
             gender != nil &&
             dateOfBirth != nil &&
+            !isUnderMinimumAge &&
             !viewModel.isSubmitting &&
+            (mode != .editing || hasProfileChanges) &&
             (mode == .editing || selectedMetroArea != nil)
+    }
+
+    private var isUnderMinimumAge: Bool {
+        dateOfBirth.map { $0 > Self.maximumDateOfBirth } ?? false
+    }
+
+    private var hasProfileChanges: Bool {
+        firstName.trimmingCharacters(in: .whitespacesAndNewlines) != initialState.firstName.trimmingCharacters(in: .whitespacesAndNewlines) ||
+            lastName.trimmingCharacters(in: .whitespacesAndNewlines) != initialState.lastName.trimmingCharacters(in: .whitespacesAndNewlines) ||
+            normalizedUsername != initialState.username.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ||
+            city != initialState.city ||
+            state != initialState.state ||
+            gender != initialState.gender ||
+            dateOfBirth.map { Self.serverDateFormatter.string(from: $0) } != initialState.dateOfBirth
     }
 
     init(
@@ -477,46 +494,32 @@ struct MobileOnboardingView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                if mode == .onboarding {
-                    header
+        Group {
+            if mode == .editing {
+                editProfileForm
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: AppFormStyle.fieldSpacing) {
+                        profileFields
+                        if !city.isEmpty { locationSection }
+                        submitButton
+                        if let errorMessage {
+                            Text(errorMessage)
+                                .font(AppFormStyle.helperFont)
+                                .foregroundStyle(.red)
+                        }
+                        signOutButton
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 24)
+                    .padding(.bottom, 24)
                 }
-                nameSection
-                if mode == .editing {
-                    emailSection
-                }
-                usernameSection
-                citySection
-                if mode == .onboarding, !city.isEmpty {
-                    locationSection
-                }
-                genderSection
-                birthdaySection
-
-                if mode == .onboarding {
-                    submitButton
-                }
-
-                if let errorMessage {
-                    Text(errorMessage)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.red.opacity(0.92))
-                }
-
-                if mode == .onboarding {
-                    signOutButton
-                } else {
-                    deleteAccountSection
-                }
+                .scrollDismissesKeyboard(.interactively)
             }
-            .padding(.horizontal, mode == .editing ? 16 : 18)
-            .padding(.top, mode == .editing ? 74 : 20)
-            .padding(.bottom, 24)
         }
         .scrollIndicators(.hidden)
         .modifier(ScrollableHeaderFadeTrackingModifier(opacity: $headerOpacity))
-        .background(onboardingBackground)
+        .background(profilePageBackground.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
             guard mode == .onboarding, analyticsStartDate == nil else { return }
@@ -524,10 +527,10 @@ struct MobileOnboardingView: View {
             logSignUpIfNeeded()
             AppAnalytics.log(.onboardingStart)
         }
-        .overlay(alignment: .top) {
-            if mode == .editing {
-                editNavigationBar
-            }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            profileNavigationBar
+                .padding(.vertical, 8)
+                .background(profilePageBackground)
         }
         .sheet(isPresented: $isCitySearchPresented) {
             GooglePlaceSearchSheet(
@@ -557,7 +560,7 @@ struct MobileOnboardingView: View {
         .sheet(isPresented: $isEmailEditorPresented) {
             ProfileEmailEditorView()
         }
-        .alert("Delete your account?", isPresented: $isDeleteAccountWarningPresented) {
+        .appAlert("Delete your account?", isPresented: $isDeleteAccountWarningPresented) {
             Button("Cancel", role: .cancel) {}
             Button("Continue", role: .destructive) {
                 isDeleteAccountVerificationPresented = true
@@ -565,288 +568,229 @@ struct MobileOnboardingView: View {
         } message: {
             Text("This permanently deletes your profile, RSVPs, friendships, follows, notifications, and content you created. This cannot be undone.")
         }
-        .tint(.white)
+        .tint(AppFormStyle.accent)
         .sheet(isPresented: $isDeleteAccountVerificationPresented) {
             DeleteAccountVerificationSheet()
         }
     }
 
-    private var onboardingBackground: some View {
-        LinearGradient(
-            colors: [
-                AppTheme.background,
-                Color(red: 0.055, green: 0.055, blue: 0.065),
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .ignoresSafeArea()
+    private var profilePageBackground: Color {
+        .black
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text(mode.title)
-                .font(
-                    mode == .editing
-                        ? .system(size: 20, weight: .bold)
-                        : .system(size: 28, weight: .semibold)
-                )
-                .foregroundStyle(.white)
-
-            if let subtitle = mode.subtitle {
-                Text(subtitle)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.56))
-                    .lineSpacing(2)
+    private var profileFields: some View {
+        VStack(alignment: .leading, spacing: AppFormStyle.fieldSpacing) {
+            if dynamicTypeSize.isAccessibilitySize {
+                profileNameFields
+            } else {
+                HStack(alignment: .top, spacing: 12) { profileNameFields }
+            }
+            AppFormField(title: "Username", helper: usernameValidationMessage) {
+                profileTextInput("Username", text: $username, field: .username,
+                                 contentType: .username, capitalization: .never, keyboardType: .asciiCapable)
+            }
+            profileSelectionField("City", value: city.isEmpty ? "Select city" : "\(city), \(state)") {
+                focusedInput = nil
+                isCitySearchPresented = true
+            }
+            if dynamicTypeSize.isAccessibilitySize {
+                profileGenderAndBirthdayFields
+            } else {
+                HStack(alignment: .top, spacing: 12) { profileGenderAndBirthdayFields }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.bottom, 4)
     }
 
-    private var editNavigationBar: some View {
+    @ViewBuilder
+    private var profileGenderAndBirthdayFields: some View {
+        AppFormField(title: "Gender") { profileGenderPicker }
+        profileSelectionField(
+            "Birthday",
+            value: dateOfBirth?.formatted(.dateTime.month(.abbreviated).day().year()) ?? "Select birthday",
+            helper: isUnderMinimumAge ? "You must be at least 13 years old to use WIG." : nil
+        ) {
+            focusedInput = nil
+            birthdayPickerDate = dateOfBirth ?? Self.defaultDateOfBirth
+            didSelectBirthday = dateOfBirth != nil
+            isBirthdayPickerPresented = true
+        }
+    }
+
+    @ViewBuilder
+    private var profileNameFields: some View {
+        AppFormField(title: "First name") {
+            profileTextInput("First name", text: $firstName, field: .firstName, contentType: .givenName)
+        }
+        AppFormField(title: "Last name") {
+            profileTextInput("Last name", text: $lastName, field: .lastName, contentType: .familyName)
+        }
+    }
+
+    private func profileSelectionField(
+        _ title: String,
+        value: String,
+        helper: String? = nil,
+        action: @escaping () -> Void
+    ) -> some View {
+        AppFormField(title: title, helper: helper) {
+            Button(action: action) {
+                HStack {
+                    Text(value)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
+            .accessibilityValue(value)
+        }
+    }
+
+    private var profileGenderPicker: some View {
+        Menu {
+            Picker("Gender", selection: $gender) {
+                Text("Select").tag(nil as UserGender?)
+                ForEach(UserGender.allCases, id: \.self) { option in
+                    Text(option.onboardingLabel).tag(Optional(option))
+                }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Text(gender?.onboardingLabel ?? "Select")
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Gender")
+        .accessibilityValue(gender?.onboardingLabel ?? "Select")
+        .tint(.primary)
+        .onChange(of: gender) { _, _ in focusedInput = nil }
+    }
+
+    private var editProfileForm: some View {
+        ScrollView {
+            VStack(spacing: AppFormStyle.fieldSpacing) {
+                profileFields
+
+                profileSelectionField(
+                    "Email",
+                    value: clerk.user?.primaryEmailAddress?.emailAddress ?? "Add email address",
+                    helper: "Used to sign in and receive account emails."
+                ) {
+                    focusedInput = nil
+                    isEmailEditorPresented = true
+                }
+
+                if let errorMessage {
+                    Text(errorMessage)
+                        .font(AppFormStyle.helperFont)
+                        .foregroundStyle(.red)
+                        .accessibilityLabel("Error: \(errorMessage)")
+                }
+
+                AppFormSection(title: "", footer: "Permanently removes your account and all associated data. This action cannot be reversed.") {
+                    Button(role: .destructive) {
+                        focusedInput = nil
+                        isDeleteAccountWarningPresented = true
+                    } label: {
+                        AppFormRow(title: "") {
+                            Text("Delete Account")
+                                .foregroundStyle(.red)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.red)
+                    .accessibilityHint("Begins the permanent account deletion process")
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 24)
+        }
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private func profileTextInput(
+        _ label: String,
+        text: Binding<String>,
+        field: OnboardingInputField,
+        contentType: UITextContentType? = nil,
+        capitalization: TextInputAutocapitalization = .words,
+        keyboardType: UIKeyboardType = .default
+    ) -> some View {
+        TextField("Required", text: text)
+            .textContentType(contentType)
+            .textInputAutocapitalization(capitalization)
+            .autocorrectionDisabled()
+            .keyboardType(keyboardType)
+            .focused($focusedInput, equals: field)
+            .accessibilityLabel(label)
+            .onChange(of: text.wrappedValue) { _, value in
+                if field == .username, value != value.lowercased() {
+                    text.wrappedValue = value.lowercased()
+                }
+            }
+    }
+
+    private var profileNavigationBar: some View {
         ZStack {
-            Text("Edit Profile")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.white)
+            Text(mode.title)
+                .font(AppFormStyle.navigationTitleFont)
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 56)
+                .accessibilityAddTraits(.isHeader)
                 .opacity(headerOpacity)
-                .frame(height: 46)
+                .frame(minHeight: 46)
                 .allowsHitTesting(false)
 
             HStack {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 46, height: 46)
-                        .contentShape(Circle())
-                        .profileFormLiquidGlass(in: Circle())
+                if mode == .editing {
+                    FloatingGlassIconButton(systemImage: "chevron.left") { dismiss() }
+                        .accessibilityLabel("Back")
                 }
-                .buttonStyle(.plain)
-
                 Spacer()
-
-                Button {
-                    focusedInput = nil
-                    submit()
-                } label: {
-                    HStack(spacing: 8) {
-                        if viewModel.isSubmitting {
-                            ProgressView()
-                                .tint(.black)
-                        }
-
-                        Text("Save")
-                            .font(.system(size: 15, weight: .bold))
+                if mode == .editing {
+                    SheetActionButton(kind: .confirm, presentation: .header) {
+                        focusedInput = nil
+                        submit()
                     }
-                    .foregroundStyle(.black)
-                    .padding(.horizontal, 18)
-                    .frame(height: 46)
-                    .background(
-                        Capsule()
-                            .fill(.white)
-                    )
-                    .contentShape(Capsule())
+                    .disabled(!canSubmit)
                 }
-                .buttonStyle(.plain)
-                .disabled(!canSubmit)
-                .opacity(canSubmit ? 1 : 0.36)
             }
         }
         .padding(.horizontal, 16)
         .padding(.top, 0)
     }
 
-    private var nameSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Name")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.78))
-
-            HStack(spacing: 8) {
-                OnboardingTextInput(
-                    "First name",
-                    text: $firstName,
-                    field: .firstName,
-                    focusedInput: $focusedInput,
-                    contentType: .givenName,
-                    capitalization: .words
-                )
-                OnboardingTextInput(
-                    "Last name",
-                    text: $lastName,
-                    field: .lastName,
-                    focusedInput: $focusedInput,
-                    contentType: .familyName,
-                    capitalization: .words
-                )
-            }
-        }
-    }
-
-    private var emailSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Email")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.78))
-
-            Button {
-                focusedInput = nil
-                isEmailEditorPresented = true
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "envelope")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.62))
-
-                    Text(clerk.user?.primaryEmailAddress?.emailAddress ?? "Add an email address")
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(clerk.user?.primaryEmailAddress == nil ? .white.opacity(0.46) : .white)
-                        .lineLimit(1)
-
-                    Spacer()
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.34))
-                }
-                .padding(.horizontal, 16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 48)
-                .background(fieldBackground)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-
-            Text("Used to sign in and receive account emails")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white.opacity(0.42))
-        }
-    }
-
-    private var genderSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Gender")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.78))
-
-            HStack(spacing: 4) {
-                ForEach(UserGender.allCases, id: \.self) { option in
-                    Button {
-                        focusedInput = nil
-                        withAnimation(.easeOut(duration: 0.16)) {
-                            gender = option
-                        }
-                    } label: {
-                        Text(option.onboardingLabel)
-                            .font(.system(size: 15, weight: gender == option ? .semibold : .medium))
-                            .foregroundStyle(.white.opacity(gender == option ? 1 : 0.72))
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 40)
-                            .background(
-                                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                    .fill(gender == option ? Color.white.opacity(0.18) : .clear)
-                            )
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(4)
-            .frame(height: 48)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Color.white.opacity(0.08))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(.white.opacity(0.07), lineWidth: 1)
-            )
-        }
-    }
-
-    private var citySection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(mode == .editing ? "City You Live In" : "City")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.78))
-
-            Button {
-                focusedInput = nil
-                isCitySearchPresented = true
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "mappin.and.ellipse")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.62))
-
-                    Text(city.isEmpty ? "Search for your city" : "\(city), \(state)")
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(city.isEmpty ? .white.opacity(0.46) : .white)
-
-                    Spacer()
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.34))
-                }
-                .padding(.horizontal, 16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 48)
-                .background(fieldBackground)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-        }
-    }
-
-    private var usernameSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Username")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.78))
-
-            OnboardingTextInput(
-                "johndoe",
-                text: $username,
-                field: .username,
-                focusedInput: $focusedInput,
-                capitalization: .never,
-                keyboardType: .asciiCapable,
-                lowercasesInput: true
-            )
-
-            Text("3-20 characters · letters, numbers, and underscores")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white.opacity(0.42))
-        }
-    }
-
     private var locationSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Choose a location")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.78))
+                .font(AppFormStyle.labelFont)
+                .foregroundStyle(.secondary)
 
             if viewModel.isLoadingMetroAreas {
                 HStack(spacing: 10) {
                     ProgressView().tint(.white)
                     Text("Checking availability near you…")
                 }
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.white.opacity(0.58))
+                .font(AppFormStyle.helperFont)
+                .foregroundStyle(.secondary)
                 .frame(height: 44)
             } else {
                 if didCheckMetroArea {
                     Text(locationAvailabilityMessage)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.58))
+                        .font(AppFormStyle.helperFont)
+                        .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -860,14 +804,12 @@ struct MobileOnboardingView: View {
                                 .foregroundStyle(selectedMetroArea?.id == metroArea.id ? AppTheme.accentBlue : .white.opacity(0.34))
 
                             Text("\(metroArea.name), \(metroArea.state)")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(.white)
+                                .font(AppFormStyle.inputFont)
+                                .foregroundStyle(.primary)
 
                             Spacer()
                         }
-                        .padding(.horizontal, 16)
-                        .frame(height: 48)
-                        .background(fieldBackground)
+                        .appFormInput()
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -899,86 +841,31 @@ struct MobileOnboardingView: View {
         }
     }
 
-    private var birthdaySection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Birthday")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.78))
-
-            Text("You must be at least 13 years old to use WIG.")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.42))
-
-            Button {
-                focusedInput = nil
-                birthdayPickerDate = dateOfBirth ?? Self.defaultDateOfBirth
-                didSelectBirthday = dateOfBirth != nil
-                isBirthdayPickerPresented = true
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "calendar")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.62))
-
-                    Text(
-                        dateOfBirth?.formatted(.dateTime.month(.abbreviated).day().year())
-                            ?? "Select your birthday"
-                    )
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(dateOfBirth == nil ? .white.opacity(0.46) : .white)
-
-                    Spacer()
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.34))
-                }
-                .padding(.horizontal, 16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 48)
-                .background(fieldBackground)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-        }
-    }
-
     private var birthdayPickerSheet: some View {
         VStack(spacing: 0) {
             ZStack {
                 Text("Birthday")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(AppFormStyle.navigationTitleFont)
                     .foregroundStyle(.white)
 
                 HStack {
                     Spacer()
 
-                    Button("Done") {
+                    SheetActionButton(kind: .confirm, title: "Done", presentation: .header) {
                         dateOfBirth = birthdayPickerDate
                         isBirthdayPickerPresented = false
                     }
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 16)
-                    .frame(height: 38)
-                    .background(
-                        Capsule()
-                            .fill(.ultraThinMaterial)
-                    )
                     .disabled(!didSelectBirthday)
-                    .opacity(didSelectBirthday ? 1 : 0.42)
                 }
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 16)
 
             Spacer(minLength: 10)
 
             DatePicker(
                 "Date of birth",
                 selection: $birthdayPickerDate,
-                in: Self.minimumDateOfBirth...Self.maximumDateOfBirth,
+                in: Self.minimumDateOfBirth...Date.now,
                 displayedComponents: .date
             )
             .datePickerStyle(.wheel)
@@ -1003,15 +890,6 @@ struct MobileOnboardingView: View {
         .preferredColorScheme(.dark)
     }
 
-    private var fieldBackground: some View {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .fill(Color.white.opacity(0.065))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(.white.opacity(0.09), lineWidth: 1)
-            )
-    }
-
     private var submitButton: some View {
         Button {
             submit()
@@ -1023,14 +901,15 @@ struct MobileOnboardingView: View {
                 }
 
                 Text("Continue")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.body.weight(.semibold))
             }
-            .foregroundStyle(canSubmit ? .black : .white.opacity(0.36))
+            .foregroundStyle(canSubmit ? Color.black : Color.secondary)
             .frame(maxWidth: .infinity)
-            .frame(height: 48)
+            .padding(.vertical, 12)
+            .frame(minHeight: 48)
             .background(
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .fill(canSubmit ? AppTheme.accentBlue : Color.white.opacity(0.10))
+                RoundedRectangle(cornerRadius: AppFormStyle.cornerRadius, style: .continuous)
+                    .fill(canSubmit ? AppFormStyle.accent : AppFormStyle.inputBackground)
             )
         }
         .buttonStyle(.plain)
@@ -1053,32 +932,6 @@ struct MobileOnboardingView: View {
         .buttonStyle(.plain)
     }
 
-    private var deleteAccountSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Delete Account")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.78))
-
-            Text("Permanently removes your account and all associated data. This action cannot be reversed.")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.36))
-                .fixedSize(horizontal: false, vertical: true)
-
-            Button {
-                focusedInput = nil
-                isDeleteAccountWarningPresented = true
-            } label: {
-                Text("Delete Account")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.red.opacity(0.72))
-                    .frame(height: 34)
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Begins the permanent account deletion process")
-        }
-        .padding(.top, 12)
-    }
-
     private func submit() {
         let normalizedFirstName = firstName.trimmingCharacters(in: .whitespacesAndNewlines)
         let normalizedLastName = lastName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1089,7 +942,13 @@ struct MobileOnboardingView: View {
         }
 
         guard Self.isValidUsername(normalizedUsername) else {
-            errorMessage = "Username must be 3-20 characters and use only letters, numbers, or underscores."
+            if mode == .onboarding {
+                didValidateUsername = true
+                errorMessage = nil
+                focusedInput = .username
+            } else {
+                errorMessage = "Username must be 3-20 characters and use only letters, numbers, or underscores."
+            }
             return
         }
 
@@ -1291,77 +1150,6 @@ private extension UserGender {
         case .other:
             return "Other"
         }
-    }
-}
-
-private struct OnboardingTextInput: View {
-    let placeholder: String
-    @Binding var text: String
-    let field: OnboardingInputField
-    let focusedInput: FocusState<OnboardingInputField?>.Binding
-    let contentType: UITextContentType?
-    let capitalization: TextInputAutocapitalization?
-    let keyboardType: UIKeyboardType
-    let lowercasesInput: Bool
-
-    init(
-        _ placeholder: String,
-        text: Binding<String>,
-        field: OnboardingInputField,
-        focusedInput: FocusState<OnboardingInputField?>.Binding,
-        contentType: UITextContentType? = nil,
-        capitalization: TextInputAutocapitalization? = .sentences,
-        keyboardType: UIKeyboardType = .default,
-        lowercasesInput: Bool = false
-    ) {
-        self.placeholder = placeholder
-        _text = text
-        self.field = field
-        self.focusedInput = focusedInput
-        self.contentType = contentType
-        self.capitalization = capitalization
-        self.keyboardType = keyboardType
-        self.lowercasesInput = lowercasesInput
-    }
-
-    var body: some View {
-        TextField(placeholder, text: $text)
-            .textContentType(contentType)
-            .textInputAutocapitalization(capitalization)
-            .autocorrectionDisabled()
-            .keyboardType(keyboardType)
-            .submitLabel(.done)
-            .font(.system(size: 15, weight: .medium))
-            .foregroundStyle(.white)
-            .tint(AppTheme.accentBlue)
-            .padding(.horizontal, 14)
-            .frame(maxWidth: .infinity)
-            .frame(height: 48)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.white.opacity(0.065))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(.white.opacity(0.09), lineWidth: 1)
-                    )
-            )
-            .contentShape(Rectangle())
-            .focused(focusedInput, equals: field)
-            .simultaneousGesture(
-                TapGesture().onEnded {
-                    focusedInput.wrappedValue = field
-                }
-            )
-            .onChange(of: text) { _, value in
-                guard lowercasesInput else {
-                    return
-                }
-
-                let lowered = value.lowercased()
-                if lowered != value {
-                    text = lowered
-                }
-            }
     }
 }
 

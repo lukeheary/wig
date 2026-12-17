@@ -61,6 +61,8 @@
 		F8209A00AC124B03A6D9618E /* AccountSearchHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = C15D7C85207F4609AB772D32 /* AccountSearchHistory.swift */; };
 		FE7A9BA137F5A6BA54F396A9 /* AppSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9F25C520369E8D97B2E2329 /* AppSession.swift */; };
 		FF1C1CF9891F1B9469DEE892 /* PlaceDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 851827A09CFB3DE3E0B03109 /* PlaceDetailView.swift */; };
+		A23082F0D7C549C88A493D62 /* AppFormComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = D810F8AAAB03438DA6C4351B /* AppFormComponents.swift */; };
+		BA357849278A4308A7FE6641 /* AppAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = B336D6F5903F423795B0A132 /* AppAlert.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -122,6 +124,8 @@
 		F1A0ACCD8478786570AD3796 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		FB7522ACC7AF252899EB4576 /* PlaceDetailViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceDetailViewModel.swift; sourceTree = "<group>"; };
 		FD0F542B4F30067E41ACD974 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		D810F8AAAB03438DA6C4351B /* AppFormComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppFormComponents.swift; sourceTree = "<group>"; };
+		B336D6F5903F423795B0A132 /* AppAlert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppAlert.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -244,6 +248,8 @@
 				709F1EBBDBBCDE6FCB12FA4A /* EventCardView.swift */,
 				60631E843CC181797BD704F0 /* EventDetailHero.swift */,
 				3A87D39D7D4AE13FC019729E /* FloatingGlassIconButton.swift */,
+				D810F8AAAB03438DA6C4351B /* AppFormComponents.swift */,
+				B336D6F5903F423795B0A132 /* AppAlert.swift */,
 				C4B12A3FE36D056CEF6A6FBD /* RemoteImageView.swift */,
 				67D77BC3A226DC29941244AF /* ScreenPlaceholderView.swift */,
 				79255FC37317019099AE7A40 /* SwipeBackEnabler.swift */,
@@ -433,6 +439,8 @@
 				DEA8D387E941A5D6DE8FEEE4 /* EventFeedItem.swift in Sources */,
 				F74EA1B7DFBC703848E6041D /* EventFeedViewModel.swift in Sources */,
 				03091A08CECDB18FE3FED12A /* FloatingGlassIconButton.swift in Sources */,
+				A23082F0D7C549C88A493D62 /* AppFormComponents.swift in Sources */,
+				BA357849278A4308A7FE6641 /* AppAlert.swift in Sources */,
 				1DE08FF7F8809AF0B032AF4E /* FriendsFeed.swift in Sources */,
 				E2B9CF0F03D62D8AC3E9D987 /* Gift.swift in Sources */,
 				1D348DDF86D014D61E9BAB1F /* GiftList.swift in Sources */,
@@ -609,7 +617,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.2;
+				MARKETING_VERSION = 1.0.3;
 				PRODUCT_NAME = WIG;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -698,7 +706,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.2;
+				MARKETING_VERSION = 1.0.3;
 				PRODUCT_NAME = WIG;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -723,7 +731,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.2;
+				MARKETING_VERSION = 1.0.3;
 				PRODUCT_NAME = WIG;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

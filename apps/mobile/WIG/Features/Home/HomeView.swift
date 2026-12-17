@@ -33,58 +33,79 @@ private final class HomeActivationViewModel: ObservableObject {
 private final class LatestFromFollowsViewModel: ObservableObject {
     @Published private(set) var events = [EventFeedItem]()
 
+    private var response: MobileEventsResponse?
     private var loadedCacheIdentity: String?
     private var loadToken: UUID?
+    private var inFlight: (identity: String, token: UUID, task: Task<MobileEventsResponse, Error>)?
 
     func load(
         using apiClient: APIClient,
         cacheIdentity: String,
         forceRefresh: Bool = false
-    ) async {
-        guard forceRefresh || loadedCacheIdentity != cacheIdentity || events.isEmpty else {
-            return
+    ) async -> MobileEventsResponse? {
+        guard forceRefresh || loadedCacheIdentity != cacheIdentity || response == nil else {
+            return response
         }
 
+        if !forceRefresh, let pending = inFlight, pending.identity == cacheIdentity {
+            let result = try? await pending.task.value
+            guard !Task.isCancelled, loadToken == pending.token else { return nil }
+            return result
+        }
+
+        inFlight?.task.cancel()
         let token = UUID()
         loadToken = token
 
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .autoupdatingCurrent
         guard let rangeEnd = calendar.date(byAdding: .day, value: 31, to: .now) else {
-            return
+            return nil
         }
 
         do {
-            let response = try await apiClient.send(
-                APIClient.mobileEventsPreview(
+            let task = Task {
+                try await apiClient.send(APIClient.mobileEventsPreview(
                     startDate: .now,
                     endDate: rangeEnd,
-                    limit: 500
-                )
-            )
+                    limit: 500,
+                    scope: .updates
+                ))
+            }
+            inFlight = (cacheIdentity, token, task)
+            defer {
+                if inFlight?.token == token { inFlight = nil }
+            }
+            let response = try await task.value
 
             guard !Task.isCancelled, loadToken == token else {
-                return
+                return nil
             }
 
-            // Newer API versions return an unbounded latest feed. Merge it with
-            // this 31-day event range so the section also stays independent from
-            // Home's weekly request while older API environments are still in use.
+            // Prefer the authoritative collection, including an empty one. Only
+            // older servers need the wide-range fallback; it can include places
+            // that the dedicated What's New collection intentionally excludes.
             var seenEventIDs = Set<UUID>()
-            events = ((response.latestFromPlaces ?? response.latestFromFollows ?? []) + response.events)
+            events = (response.latestFromPlaces ?? ((response.latestFromFollows ?? []) + response.events))
                 .filter { seenEventIDs.insert($0.id).inserted }
+            self.response = response
             loadedCacheIdentity = cacheIdentity
+            return response
         } catch is CancellationError {
-            return
+            return nil
         } catch {
             // Keep the last successful result during a transient refresh failure.
+            return nil
         }
     }
 
     func clear() {
+        inFlight?.task.cancel()
+        inFlight = nil
         loadToken = nil
         loadedCacheIdentity = nil
         events = []
+        response = nil
     }
 }
 
@@ -287,17 +308,13 @@ struct HomeView: View {
                 .task {
                     loadCompletedPostEventFeedbackIDs()
 
-                    let activationTask = Task { @MainActor in
-                        if shouldLoadActivation {
-                            await activationViewModel.load(using: apiClient)
-                        }
-                    }
-
                     if case .idle = viewModel.state {
                         await loadHome(for: selectedWeekStart, using: apiClient)
                     }
 
-                    await activationTask.value
+                    if shouldLoadActivation {
+                        await activationViewModel.load(using: apiClient)
+                    }
 
                 }
                 .onReceive(NotificationCenter.default.publisher(for: .activationDidChange)) { _ in
@@ -1597,6 +1614,10 @@ struct HomeView: View {
             return latestFromPlaces
         }
 
+        if currentResponse?.latestFromPlacesPending == true {
+            return latestFromFollowsViewModel.events
+        }
+
         // Compatibility with older servers that omit the dedicated collection.
         return latestFromFollowsViewModel.events +
             (currentResponse?.latestFromFollows ?? []) +
@@ -1790,58 +1811,47 @@ struct HomeView: View {
         forceRefresh: Bool = false,
         refreshOnForeground: Bool = false
     ) async {
-        let refreshFeed = forceRefresh || (refreshOnForeground && !viewModel.hasFreshResponse(
-            for: weekStart, cacheIdentity: eventFeedCacheIdentity
-        ))
-        async let eventLoad: Void = viewModel.load(
+        // Becoming active during startup should join the preload. A mutation
+        // still forces a new request so it cannot reuse a pre-mutation response.
+        let refreshFeed = forceRefresh || (refreshOnForeground
+            && !viewModel.hasInFlightResponse(for: weekStart, cacheIdentity: eventFeedCacheIdentity)
+            && !viewModel.hasFreshResponse(for: weekStart, cacheIdentity: eventFeedCacheIdentity))
+        await viewModel.load(
             weekStart: weekStart,
             using: apiClient,
             cacheIdentity: eventFeedCacheIdentity,
             timeZone: feedTimeZone,
             forceRefresh: refreshFeed
         )
+        guard !Task.isCancelled else { return }
+
+        // Weekly cards are already published. Supplemental requests start only
+        // after the first feed request finishes, so they cannot delay it.
         async let reviewPromptLoad: Void = loadPostEventFeedbackPrompt(using: apiClient)
         async let recentActivityLoad: Void = loadRecentActivity(
             using: apiClient,
             forceRefresh: forceRefresh || refreshOnForeground
         )
-
-        // The current events API includes the unbounded What's New collection in
-        // the same response as the weekly feed. Wait for that response first so
-        // the carousel has its final contents before Home is revealed. Only use
-        // the separate wide-range request as compatibility fallback for an older
-        // server that omits the all-place `latestFromPlaces` collection.
-        await eventLoad
-        if currentResponse?.latestFromPlaces == nil {
-            await loadLatestFromFollows(
+        if let response = viewModel.response(for: weekStart), response.latestFromPlaces == nil {
+            if let updates = await latestFromFollowsViewModel.load(
                 using: apiClient,
+                cacheIdentity: eventFeedCacheIdentity,
                 forceRefresh: refreshFeed
-            )
+            ), !Task.isCancelled {
+                viewModel.mergeLatest(
+                    from: updates, into: response, weekStart: weekStart,
+                    cacheIdentity: eventFeedCacheIdentity
+                )
+            }
         } else {
             latestFromFollowsViewModel.clear()
         }
 
+        // Delay other-tab preloads until Home's own requests have finished.
+        _ = await (reviewPromptLoad, recentActivityLoad)
         if !Task.isCancelled, case .loaded = viewModel.state {
             onInitialContentReady()
         }
-
-        _ = await (reviewPromptLoad, recentActivityLoad)
-    }
-
-    private func loadLatestFromFollows(
-        using apiClient: APIClient,
-        forceRefresh: Bool = false
-    ) async {
-        guard isAuthenticated else {
-            latestFromFollowsViewModel.clear()
-            return
-        }
-
-        await latestFromFollowsViewModel.load(
-            using: apiClient,
-            cacheIdentity: eventFeedCacheIdentity,
-            forceRefresh: forceRefresh
-        )
     }
 
     private func loadRecentActivity(
@@ -2368,7 +2378,7 @@ private struct WhatsNewSection: View {
                 events: updates.map(\.event),
                 cardWidth: 164,
                 verticalSpacing: 10,
-                snapsToCards: false,
+                snapsToCards: true,
                 showsCounter: false,
                 headerTrailing: AnyView(filterMenu)
             ) {
@@ -2893,7 +2903,7 @@ struct PostEventFeedbackSheet: View {
             .padding(.top, 8)
         }
         .scrollIndicators(.hidden)
-        .alert(
+        .appAlert(
             "Didn't end up going?",
             isPresented: $isConfirmingDidNotAttend,
         ) {
@@ -2904,7 +2914,7 @@ struct PostEventFeedbackSheet: View {
         } message: {
             Text("We'll update your RSVP.")
         }
-        .alert(
+        .appAlert(
             "Skip review?",
             isPresented: $isConfirmingSkip,
         ) {
@@ -2915,7 +2925,7 @@ struct PostEventFeedbackSheet: View {
         } message: {
             Text("You can add a review later from this event in your past events.")
         }
-        .alert("Couldn't save your feedback", isPresented: Binding(
+        .appAlert("Couldn't save your feedback", isPresented: Binding(
             get: { submissionError != nil },
             set: { if !$0 { submissionError = nil } }
         )) {

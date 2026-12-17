@@ -65,7 +65,7 @@ struct MainTabView: View {
             }
             await openNotification(request)
         }
-        .alert("Couldn't Open Notification", isPresented: Binding(
+        .appAlert("Couldn't Open Notification", isPresented: Binding(
             get: { notificationNavigationError != nil },
             set: { if !$0 { notificationNavigationError = nil } }
         )) {
@@ -884,7 +884,7 @@ private struct GuestWelcomeView: View {
             .ignoresSafeArea(.container, edges: .bottom)
         }
         .accessibilityElement(children: .contain)
-        .alert(
+        .appAlert(
             "Couldn't Continue",
             isPresented: Binding(
                 get: { googleAuthController.errorMessage != nil },

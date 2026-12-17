@@ -42,8 +42,7 @@ struct DefaultEventCityView: View {
                             } label: {
                                 HStack {
                                     Spacer()
-                                    if isSaving { ProgressView().tint(AppTheme.accentBlue) }
-                                    Text(isSaving ? "Saving…" : "Save Default City")
+                                    Text("Save Default City")
                                     Spacer()
                                 }
                             }
@@ -60,7 +59,7 @@ struct DefaultEventCityView: View {
         }
         .modifier(ProfileSettingsPageChrome(title: "Change Default City"))
         .task { await load() }
-        .alert("Change Default City", isPresented: Binding(
+        .appAlert("Change Default City", isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
         )) {

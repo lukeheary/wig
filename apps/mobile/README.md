@@ -75,6 +75,16 @@ redirect. Use the App ID Prefix from the Apple development identifier. The local
 backend’s `APNS_BUNDLE_ID` must also be `com.whoisgoing.app.dev` with sandbox
 delivery enabled; production keeps `com.whoisgoing.app`.
 
+### Production Apple sign-in
+
+Prod Local uses the production Clerk instance and bundle ID `com.whoisgoing.app`.
+Native Apple sign-in also needs that app's exact Bundle ID and App ID Prefix
+registered under **Native applications** in Clerk's production instance, with
+the Native API and Apple sign-in enabled. Enabling the browser Apple connection
+alone does not configure native Apple ID-token sign-in. If Clerk rejects
+`oauth_token_apple` as an unsupported `strategy`, check the production Apple
+connection's native configuration before changing the app's OAuth callback.
+
 ### Simulator startup and Keychain
 
 Keep code signing enabled for builds installed in Simulator or Device Hub. Clerk

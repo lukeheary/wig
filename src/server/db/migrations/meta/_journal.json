@@ -490,6 +490,13 @@
       "when": 1794883464266,
       "tag": "0078_event_reminder_deliveries",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1797483982184,
+      "tag": "0079_event_series_exclusions",
+      "breakpoints": true
     }
   ]
 }

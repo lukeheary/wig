@@ -266,7 +266,7 @@ struct NotificationSettingsView: View {
             await loadAuthorization()
             await settings
         }
-        .alert("Notification Settings", isPresented: Binding(
+        .appAlert("Notification Settings", isPresented: Binding(
             get: { viewModel.errorMessage != nil },
             set: { if !$0 { viewModel.errorMessage = nil } }
         )) {
@@ -363,7 +363,7 @@ private struct MutedPeopleView: View {
         .modifier(ProfileSettingsPageChrome(title: "Muted People"))
         .task(id: scenePhase) { if scenePhase == .active { await load() } }
         .refreshable { await load() }
-        .alert("Muted People", isPresented: Binding(
+        .appAlert("Muted People", isPresented: Binding(
             get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
         )) { Button("OK", role: .cancel) {} } message: { Text(errorMessage ?? "Please try again.") }
     }

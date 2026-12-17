@@ -206,6 +206,11 @@ function parseDateValue(value: string | undefined) {
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
+  // Older clients keep the combined response. New clients can render the week
+  // without querying or enriching the unbounded What's New collection.
+  const scope = searchParams.get("scope");
+  const includeWeek = scope !== "updates";
+  const includeUpdates = scope !== "week";
   const limitParam = Number(searchParams.get("limit") ?? "20");
   const limit = Number.isFinite(limitParam)
     ? Math.min(Math.max(limitParam, 1), 500)
@@ -315,76 +320,83 @@ export async function GET(request: Request) {
   // another result. Avoid three sequential database round trips on launch.
   const [eventList, followedPlaces, latestFromPlacesCandidates] =
     await Promise.all([
-      db.query.events.findMany({
-        where: and(
-          eq(events.visibility, "public"),
-          await visibleEventSourceCondition(),
-          eq(events.status, "active"),
-          gte(events.startAt, startDate),
-          lt(events.startAt, endDate),
-          visiblePlaceCondition
-        ),
-        orderBy: [asc(events.startAt)],
-        limit,
-        with: {
-          series: true,
-          venue: true,
-          organizer: true,
-          categoryLinks: {
+      includeWeek
+        ? db.query.events.findMany({
+            where: and(
+              eq(events.visibility, "public"),
+              await visibleEventSourceCondition(),
+              eq(events.status, "active"),
+              gte(events.startAt, startDate),
+              lt(events.startAt, endDate),
+              visiblePlaceCondition
+            ),
+            orderBy: [asc(events.startAt)],
+            limit,
             with: {
-              category: true,
+              series: true,
+              venue: true,
+              organizer: true,
+              categoryLinks: {
+                with: {
+                  category: true,
+                },
+              },
             },
-          },
-        },
-      }),
+          })
+        : Promise.resolve([]),
       userId
         ? db.query.placeFollows.findMany({
-            where: await withVisibleProfiles(eq(placeFollows.userId, userId), placeFollows.userId),
+            where: await withVisibleProfiles(
+              eq(placeFollows.userId, userId),
+              placeFollows.userId
+            ),
             columns: { placeId: true },
           })
         : Promise.resolve([]),
-      db.query.events.findMany({
-        where: and(
-          eq(events.visibility, "public"),
-          await visibleEventSourceCondition(),
-          eq(events.status, "active"),
-          gte(events.startAt, feedStartFloor),
-          or(isNotNull(events.venueId), isNotNull(events.organizerId)),
-          // Disabled venues and organizers must not contribute What's New cards.
-          sql`not exists (
-            select 1 from places disabled_place
-            where disabled_place.is_enabled = false
-              and (disabled_place.id = ${events.venueId}
-                or disabled_place.id = ${events.organizerId})
-          )`,
-          or(
-            and(
-              isNull(events.seriesId),
+      includeUpdates
+        ? db.query.events.findMany({
+            where: and(
+              eq(events.visibility, "public"),
+              await visibleEventSourceCondition(),
+              eq(events.status, "active"),
+              gte(events.startAt, feedStartFloor),
+              or(isNotNull(events.venueId), isNotNull(events.organizerId)),
+              // Disabled venues and organizers must not contribute What's New cards.
+              sql`not exists (
+              select 1 from places disabled_place
+              where disabled_place.is_enabled = false
+                and (disabled_place.id = ${events.venueId}
+                  or disabled_place.id = ${events.organizerId})
+            )`,
               or(
-                gte(events.createdAt, latestFromPlacesCutoff),
-                gte(events.updatedAt, latestFromPlacesCutoff)
-              )
+                and(
+                  isNull(events.seriesId),
+                  or(
+                    gte(events.createdAt, latestFromPlacesCutoff),
+                    gte(events.updatedAt, latestFromPlacesCutoff)
+                  )
+                ),
+                and(
+                  isNotNull(events.seriesId),
+                  gte(events.updatedAt, latestFromPlacesCutoff),
+                  gt(events.updatedAt, events.createdAt)
+                )
+              ),
+              visiblePlaceCondition
             ),
-            and(
-              isNotNull(events.seriesId),
-              gte(events.updatedAt, latestFromPlacesCutoff),
-              gt(events.updatedAt, events.createdAt)
-            )
-          ),
-          visiblePlaceCondition
-        ),
-        orderBy: [desc(events.updatedAt), desc(events.createdAt)],
-        with: {
-          series: true,
-          venue: true,
-          organizer: true,
-          categoryLinks: {
+            orderBy: [desc(events.updatedAt), desc(events.createdAt)],
             with: {
-              category: true,
+              series: true,
+              venue: true,
+              organizer: true,
+              categoryLinks: {
+                with: {
+                  category: true,
+                },
+              },
             },
-          },
-        },
-      }),
+          })
+        : Promise.resolve([]),
     ]);
   const followedPlaceIdList = followedPlaces.map((follow) => follow.placeId);
   const followedPlaceIds = new Set(followedPlaceIdList);
@@ -411,34 +423,6 @@ export async function GET(request: Request) {
         .filter((placeID): placeID is string => Boolean(placeID))
     )
   );
-  const [followerCounts, memberCounts] =
-    relatedPlaceIds.length > 0
-      ? await Promise.all([
-          db
-            .select({
-              placeId: placeFollows.placeId,
-              count: sql<number>`count(*)::int`,
-            })
-            .from(placeFollows)
-            .where(await withVisibleProfiles(inArray(placeFollows.placeId, relatedPlaceIds), placeFollows.userId))
-            .groupBy(placeFollows.placeId),
-          db
-            .select({
-              placeId: placeMembers.placeId,
-              count: sql<number>`count(*)::int`,
-            })
-            .from(placeMembers)
-            .where(await withVisibleProfiles(inArray(placeMembers.placeId, relatedPlaceIds), placeMembers.userId))
-            .groupBy(placeMembers.placeId),
-        ])
-      : [[], []];
-  const followerCountByPlaceId = new Map(
-    followerCounts.map((row) => [row.placeId, row.count])
-  );
-  const memberCountByPlaceId = new Map(
-    memberCounts.map((row) => [row.placeId, row.count])
-  );
-  const goingRsvpCounts = await goingRsvpCountsForEventIds(eventIds);
   const socialRsvpsMap = new Map<
     string,
     Array<{
@@ -507,113 +491,180 @@ export async function GET(request: Request) {
     attendees.push(rsvp);
   };
 
-  if (userId && eventIds.length > 0) {
-    const [
-      currentUserRsvps,
-      currentUserReviews,
-      mirroredPartnerRsvps,
-      friendConnections,
-    ] = await Promise.all([
-      db.query.eventRsvps.findMany({
-        where: await withVisibleProfiles(and(
-          inArray(eventRsvps.eventId, eventIds),
-          eq(eventRsvps.userId, userId)
-        ), eventRsvps.userId),
-        with: {
-          user: true,
-        },
-      }),
-      db.query.eventReviews.findMany({
-        where: await withVisibleProfiles(and(
-          inArray(eventReviews.eventId, eventIds),
-          eq(eventReviews.userId, userId),
-          isNotNull(eventReviews.rating)
-        ), eventReviews.userId),
-      }),
-      db.query.eventRsvps.findMany({
-        where: await withVisibleProfiles(and(
-          inArray(eventRsvps.eventId, eventIds),
-          eq(eventRsvps.partnerRsvpByUserId, userId),
-          inArray(eventRsvps.status, ["going", "interested", "not_going"])
-        ), eventRsvps.userId),
-        with: {
-          user: true,
-        },
-      }),
-      db.query.userFriends.findMany({
-        where: await withVisibleProfiles(and(
-          or(
-            eq(userFriends.userId, userId),
-            eq(userFriends.friendUserId, userId)
-          ),
-          eq(userFriends.status, "accepted")
-        ), userFriends.userId, userFriends.friendUserId),
-      }),
+  // Counts, social details, and edit permissions are independent. Keep them
+  // in one awaited group so launch latency follows the slowest branch instead
+  // of adding every database round trip together.
+  const [[followerCounts, memberCounts], goingRsvpCounts, , editPermissions] =
+    await Promise.all([
+      (async () =>
+        relatedPlaceIds.length > 0
+          ? await Promise.all([
+              db
+                .select({
+                  placeId: placeFollows.placeId,
+                  count: sql<number>`count(*)::int`,
+                })
+                .from(placeFollows)
+                .where(
+                  await withVisibleProfiles(
+                    inArray(placeFollows.placeId, relatedPlaceIds),
+                    placeFollows.userId
+                  )
+                )
+                .groupBy(placeFollows.placeId),
+              db
+                .select({
+                  placeId: placeMembers.placeId,
+                  count: sql<number>`count(*)::int`,
+                })
+                .from(placeMembers)
+                .where(
+                  await withVisibleProfiles(
+                    inArray(placeMembers.placeId, relatedPlaceIds),
+                    placeMembers.userId
+                  )
+                )
+                .groupBy(placeMembers.placeId),
+            ])
+          : ([[], []] as const))(),
+      goingRsvpCountsForEventIds(eventIds),
+      (async () => {
+        if (userId && eventIds.length > 0) {
+          const [
+            currentUserRsvps,
+            currentUserReviews,
+            mirroredPartnerRsvps,
+            friendConnections,
+          ] = await Promise.all([
+            db.query.eventRsvps.findMany({
+              where: await withVisibleProfiles(
+                and(
+                  inArray(eventRsvps.eventId, eventIds),
+                  eq(eventRsvps.userId, userId)
+                ),
+                eventRsvps.userId
+              ),
+              with: {
+                user: true,
+              },
+            }),
+            db.query.eventReviews.findMany({
+              where: await withVisibleProfiles(
+                and(
+                  inArray(eventReviews.eventId, eventIds),
+                  eq(eventReviews.userId, userId),
+                  isNotNull(eventReviews.rating)
+                ),
+                eventReviews.userId
+              ),
+            }),
+            db.query.eventRsvps.findMany({
+              where: await withVisibleProfiles(
+                and(
+                  inArray(eventRsvps.eventId, eventIds),
+                  eq(eventRsvps.partnerRsvpByUserId, userId),
+                  inArray(eventRsvps.status, ["going", "interested", "not_going"])
+                ),
+                eventRsvps.userId
+              ),
+              with: {
+                user: true,
+              },
+            }),
+            db.query.userFriends.findMany({
+              where: await withVisibleProfiles(
+                and(
+                  or(
+                    eq(userFriends.userId, userId),
+                    eq(userFriends.friendUserId, userId)
+                  ),
+                  eq(userFriends.status, "accepted")
+                ),
+                userFriends.userId,
+                userFriends.friendUserId
+              ),
+            }),
+          ]);
+
+          const friendIds = friendConnections.map((friendship) =>
+            friendship.userId === userId
+              ? friendship.friendUserId
+              : friendship.userId
+          );
+          const friendIdSet = new Set(friendIds);
+
+          const friendRsvps =
+            friendIds.length > 0
+              ? await db.query.eventRsvps.findMany({
+                  where: await withVisibleProfiles(
+                    and(
+                      inArray(eventRsvps.eventId, eventIds),
+                      inArray(eventRsvps.userId, friendIds),
+                      inArray(eventRsvps.status, [
+                        "going",
+                        "interested",
+                        "not_going",
+                      ])
+                    ),
+                    eventRsvps.userId
+                  ),
+                  with: {
+                    user: true,
+                  },
+                })
+              : [];
+
+          for (const rsvp of currentUserRsvps) {
+            currentUserRsvpMap.set(rsvp.eventId, {
+              status: rsvp.status,
+              notGoingReason: rsvp.notGoingReason,
+            });
+          }
+
+          for (const review of currentUserReviews) {
+            currentUserReviewMap.set(review.eventId, review);
+          }
+
+          for (const rsvp of [
+            ...currentUserRsvps,
+            ...mirroredPartnerRsvps,
+            ...friendRsvps,
+          ]) {
+            if (
+              !rsvp.user ||
+              (rsvp.status !== "going" &&
+                rsvp.status !== "interested" &&
+                rsvp.status !== "not_going")
+            ) {
+              continue;
+            }
+
+            addSocialRsvp({
+              eventId: rsvp.eventId,
+              userId: rsvp.userId,
+              status: rsvp.status,
+              user: {
+                id: rsvp.user.id,
+                firstName: rsvp.user.firstName,
+                lastName: rsvp.user.lastName,
+                avatarImageUrl: rsvp.user.avatarImageUrl,
+                isCurrentUser: rsvp.userId === userId,
+                isFriend: friendIdSet.has(rsvp.userId),
+              },
+              isCurrentUser: rsvp.userId === userId,
+              isFriend: friendIdSet.has(rsvp.userId),
+            });
+          }
+        }
+      })(),
+      resolveMobileEventEditPermissions(userId),
     ]);
-
-    const friendIds = friendConnections.map((friendship) =>
-      friendship.userId === userId ? friendship.friendUserId : friendship.userId
-    );
-    const friendIdSet = new Set(friendIds);
-
-    const friendRsvps =
-      friendIds.length > 0
-        ? await db.query.eventRsvps.findMany({
-            where: await withVisibleProfiles(and(
-              inArray(eventRsvps.eventId, eventIds),
-              inArray(eventRsvps.userId, friendIds),
-              inArray(eventRsvps.status, ["going", "interested", "not_going"])
-            ), eventRsvps.userId),
-            with: {
-              user: true,
-            },
-          })
-        : [];
-
-    for (const rsvp of currentUserRsvps) {
-      currentUserRsvpMap.set(rsvp.eventId, {
-        status: rsvp.status,
-        notGoingReason: rsvp.notGoingReason,
-      });
-    }
-
-    for (const review of currentUserReviews) {
-      currentUserReviewMap.set(review.eventId, review);
-    }
-
-    for (const rsvp of [
-      ...currentUserRsvps,
-      ...mirroredPartnerRsvps,
-      ...friendRsvps,
-    ]) {
-      if (
-        !rsvp.user ||
-        (rsvp.status !== "going" &&
-          rsvp.status !== "interested" &&
-          rsvp.status !== "not_going")
-      ) {
-        continue;
-      }
-
-      addSocialRsvp({
-        eventId: rsvp.eventId,
-        userId: rsvp.userId,
-        status: rsvp.status,
-        user: {
-          id: rsvp.user.id,
-          firstName: rsvp.user.firstName,
-          lastName: rsvp.user.lastName,
-          avatarImageUrl: rsvp.user.avatarImageUrl,
-          isCurrentUser: rsvp.userId === userId,
-          isFriend: friendIdSet.has(rsvp.userId),
-        },
-        isCurrentUser: rsvp.userId === userId,
-        isFriend: friendIdSet.has(rsvp.userId),
-      });
-    }
-  }
-
-  const editPermissions = await resolveMobileEventEditPermissions(userId);
+  const followerCountByPlaceId = new Map(
+    followerCounts.map((row) => [row.placeId, row.count])
+  );
+  const memberCountByPlaceId = new Map(
+    memberCounts.map((row) => [row.placeId, row.count])
+  );
 
   const allPayload = allEventList.map((event) => {
     const mapped = mapEventCategoryData(event);
@@ -711,8 +762,9 @@ export async function GET(request: Request) {
 
   return NextResponse.json(await withScreenshotFriends({
     events: payload,
-    latestFromFollows,
-    latestFromPlaces,
+    latestFromFollows: includeUpdates ? latestFromFollows : null,
+    latestFromPlaces: includeUpdates ? latestFromPlaces : null,
+    latestFromPlacesPending: !includeUpdates,
     hasFollowedPlaces: followedPlaceIdList.length > 0,
     availableCities,
     currentUserLocation: currentUserMetroArea,

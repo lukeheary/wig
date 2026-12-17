@@ -19,15 +19,20 @@ struct ProfileEmailEditorView: View {
                 case .verify(let emailAddress): codeVerification(for: emailAddress)
                 }
             }
-            .background(AppTheme.background.ignoresSafeArea())
+            .background(AppFormStyle.pageBackground.ignoresSafeArea())
             .navigationTitle(viewModel.step.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(viewModel.step.title)
+                        .font(AppFormStyle.navigationTitleFont)
+                        .foregroundStyle(.primary)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(viewModel.step == .manage ? "Done" : "Back") {
+                    SheetActionButton(kind: .cancel) {
                         viewModel.step == .manage ? dismiss() : viewModel.showEmailList()
                     }
-                    .foregroundStyle(.white)
                 }
             }
             .onChange(of: viewModel.step) { _, step in
@@ -37,7 +42,7 @@ struct ProfileEmailEditorView: View {
                 case .manage: nil
                 }
             }
-            .confirmationDialog(
+            .appConfirmationDialog(
                 "Remove \(emailPendingRemoval?.emailAddress ?? "this email address")?",
                 isPresented: Binding(
                     get: { emailPendingRemoval != nil },
@@ -55,44 +60,38 @@ struct ProfileEmailEditorView: View {
                 Text("You will no longer be able to sign in with this address.")
             }
         }
-        .preferredColorScheme(.dark)
-        .presentationBackground(AppTheme.background)
+        .tint(AppFormStyle.accent)
+        .presentationBackground(AppFormStyle.pageBackground)
     }
 
     private var emailList: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Email addresses")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.78))
-
-                    VStack(spacing: 0) {
-                        ForEach(sortedEmails) { emailAddress in
-                            emailRow(emailAddress)
-                            if emailAddress.id != sortedEmails.last?.id {
-                                Divider().overlay(.white.opacity(0.08)).padding(.leading, 48)
-                            }
+            VStack(alignment: .leading, spacing: AppFormStyle.fieldSpacing) {
+                AppFormSection(title: "Email addresses") {
+                    ForEach(sortedEmails) { emailAddress in
+                        emailRow(emailAddress)
+                        if emailAddress.id != sortedEmails.last?.id {
+                            AppFormSeparator()
                         }
                     }
-                    .background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.065)))
-                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.09)))
                 }
 
                 Button { viewModel.showAddEmail() } label: {
                     Label("Add email address", systemImage: "plus")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .font(AppFormStyle.inputFont)
+                        .foregroundStyle(.primary)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 48)
-                        .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 15))
+                        .padding(.vertical, 12)
+                        .frame(minHeight: 56)
+                        .background(AppFormStyle.inputBackground, in: RoundedRectangle(cornerRadius: AppFormStyle.cornerRadius))
                 }
                 .buttonStyle(.plain)
                 .disabled(viewModel.isWorking)
 
                 statusMessage
             }
-            .padding(24)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 24)
         }
         .scrollIndicators(.hidden)
     }
@@ -104,23 +103,23 @@ struct ProfileEmailEditorView: View {
         return HStack(spacing: 12) {
             Image(systemName: isPrimary ? "checkmark.circle.fill" : "envelope")
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(isPrimary ? AppTheme.accentBlue : .white.opacity(0.48))
+                .foregroundStyle(isPrimary ? AppTheme.accentBlue : Color.secondary)
                 .frame(width: 24)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(emailAddress.emailAddress)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
+                    .font(AppFormStyle.inputFont)
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(emailStatus(isPrimary: isPrimary, isVerified: isVerified, isLinked: emailAddress.linkedTo?.isEmpty == false))
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(isVerified ? .white.opacity(0.46) : .orange.opacity(0.90))
+                    .font(AppFormStyle.helperFont)
+                    .foregroundStyle(isVerified ? Color.secondary : Color.orange)
             }
 
             Spacer(minLength: 8)
 
             if viewModel.isWorking, viewModel.workingEmailID == emailAddress.id {
-                ProgressView().tint(.white)
+                ProgressView().tint(AppFormStyle.accent)
             } else if !isPrimary || !isVerified {
                 Menu {
                     if !isPrimary, isVerified {
@@ -146,21 +145,23 @@ struct ProfileEmailEditorView: View {
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.62))
-                        .frame(width: 36, height: 36)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                        .accessibilityLabel("Manage \(emailAddress.emailAddress)")
                         .contentShape(Rectangle())
                 }
             }
         }
-        .padding(.horizontal, 14)
-        .frame(minHeight: 64)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(minHeight: 56)
     }
 
     private var addEmail: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: AppFormStyle.fieldSpacing) {
             Text("We’ll send a verification code before adding this address to your account.")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(.white.opacity(0.66))
+                .font(AppFormStyle.helperFont)
+                .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             TextField("you@example.com", text: $viewModel.email)
                 .textContentType(.emailAddress)
@@ -170,44 +171,48 @@ struct ProfileEmailEditorView: View {
                 .submitLabel(.continue)
                 .focused($focusedField, equals: .email)
                 .onSubmit(startEmailChange)
-                .profileEmailFieldStyle()
+                .appFormInput(isFocused: focusedField == .email)
+                .accessibilityLabel("Email address")
             statusMessage
             primaryButton("Continue", disabled: !viewModel.canSubmitEmail, action: startEmailChange)
             Spacer()
         }
-        .padding(24)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 24)
         .task { focusedField = .email }
     }
 
     private func codeVerification(for emailAddress: EmailAddress) -> some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: AppFormStyle.fieldSpacing) {
             Text("Enter the verification code sent to \(emailAddress.emailAddress). After verification, you can make it your primary email.")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(.white.opacity(0.66))
+                .font(AppFormStyle.helperFont)
+                .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             TextField("Verification code", text: $viewModel.code)
                 .textContentType(.oneTimeCode)
                 .keyboardType(.numberPad)
                 .focused($focusedField, equals: .code)
-                .profileEmailFieldStyle()
+                .appFormInput(isFocused: focusedField == .code)
+                .accessibilityLabel("Verification code")
             statusMessage
             primaryButton("Verify email", disabled: !viewModel.canSubmitCode) {
                 Task { await viewModel.verifyCode(using: clerk) }
             }
             Button("Resend code") { Task { await viewModel.resendCode() } }
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.72))
+                .font(AppFormStyle.labelFont)
+                .foregroundStyle(AppFormStyle.accent)
                 .frame(maxWidth: .infinity)
                 .disabled(viewModel.isWorking)
             Spacer()
         }
-        .padding(24)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 24)
     }
 
     @ViewBuilder private var statusMessage: some View {
         if let message = viewModel.errorMessage {
             Text(message)
-                .font(.system(size: 13, weight: .medium))
+                .font(AppFormStyle.helperFont)
                 .foregroundStyle(.red.opacity(0.92))
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -217,12 +222,13 @@ struct ProfileEmailEditorView: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 if viewModel.isWorking { ProgressView().tint(.black) }
-                Text(title).font(.system(size: 16, weight: .semibold))
+                Text(title).font(.body.weight(.semibold))
             }
             .foregroundStyle(.black)
             .frame(maxWidth: .infinity)
-            .frame(height: 48)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: 15))
+            .padding(.vertical, 12)
+            .frame(minHeight: 48)
+            .background(AppFormStyle.accent, in: RoundedRectangle(cornerRadius: AppFormStyle.cornerRadius))
         }
         .buttonStyle(.plain)
         .disabled(disabled || viewModel.isWorking)
@@ -385,20 +391,5 @@ private final class ProfileEmailEditorViewModel: ObservableObject {
 
     private var normalizedEmail: String {
         email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-    }
-}
-
-private extension View {
-    func profileEmailFieldStyle() -> some View {
-        self
-            .font(.system(size: 15, weight: .medium))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 16)
-            .frame(height: 48)
-            .background(
-                RoundedRectangle(cornerRadius: 14)
-                    .fill(Color.white.opacity(0.065))
-                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.09)))
-            )
     }
 }

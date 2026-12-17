@@ -1,3 +1,4 @@
+import { deleteEventInstance } from "@/server/utils/delete-event-instance";
 import { withVisibleProfiles } from "@/server/utils/profile-visibility";
 import { withScreenshotFriends } from "@/server/dev/screenshot-friends";
 import { visibleEventSourceCondition } from "@/server/utils/event-source-visibility";
@@ -589,7 +590,7 @@ export async function DELETE(
       );
     }
 
-    await db.delete(events).where(eq(events.id, id));
+    await deleteEventInstance(db, id);
 
     return NextResponse.json({ success: true });
   } catch (error) {

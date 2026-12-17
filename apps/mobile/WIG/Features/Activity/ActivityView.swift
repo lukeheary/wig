@@ -80,7 +80,7 @@ struct ActivityView: View {
                         await viewModel.load(using: apiClient, forceRefresh: true)
                     }
                 }
-                .alert(
+                .appAlert(
                     "Couldn't Update Request",
                     isPresented: Binding(
                         get: { activityActionErrorMessage != nil },

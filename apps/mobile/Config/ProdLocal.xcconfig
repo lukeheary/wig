@@ -7,5 +7,5 @@
 // these values are baked into Info.plist at build time, so the app stays on
 // production even when relaunched from the home screen.
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG
-CODE_SIGNING_ALLOWED[sdk=iphonesimulator*] = NO
-CODE_SIGNING_REQUIRED[sdk=iphonesimulator*] = NO
+// Clerk stores authentication state in Keychain, including on Simulator.
+// Keep signing enabled so the simulator app receives its Keychain entitlements.

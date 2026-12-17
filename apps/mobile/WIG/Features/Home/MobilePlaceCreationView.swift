@@ -130,19 +130,24 @@ struct MobilePlaceCreationView: View {
                     placeActionsSection
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
+            .listSectionSpacing(.compact)
             .scrollContentBackground(.hidden)
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetActionButton(kind: .cancel) { dismiss() }
+                }
+                SheetConfirmationToolbarItem(placement: .confirmationAction) {
                     if !isReadOnlyPromoter {
-                        Button(submitButtonTitle) {
+                        SheetActionButton(kind: .confirm, title: submitButtonTitle) {
                             Task {
                                 await submit()
                             }
                         }
-                        .disabled(isSubmitting)
+                        .disabled(!canSubmit)
                     }
                 }
             }
@@ -173,7 +178,7 @@ struct MobilePlaceCreationView: View {
                     await handleSelectedLogoImage(item)
                 }
             }
-            .alert(
+            .appAlert(
                 "Couldn't Save \(type.displayName)",
                 isPresented: Binding(
                     get: { alertMessage != nil },
@@ -188,7 +193,7 @@ struct MobilePlaceCreationView: View {
             } message: {
                 Text(alertMessage ?? "Please try again.")
             }
-            .alert("Delete \(type.displayName)?", isPresented: $isDeleteConfirmationPresented) {
+            .appAlert("Delete \(type.displayName)?", isPresented: $isDeleteConfirmationPresented) {
                 Button("Delete \(type.displayName)", role: .destructive) {
                     Task {
                         await deletePlace()
@@ -214,9 +219,13 @@ struct MobilePlaceCreationView: View {
         return place.currentUserRole == .promoter
     }
 
+    private var formRowInsets: EdgeInsets {
+        EdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20)
+    }
+
     private var venueAliasesSection: some View {
         Section("Alternate Venue Names") {
-            PersistentFormField("Alternate names") {
+            PersistentFormField("Alternate names", rowInsets: formRowInsets) {
                 TextField("One per line", text: $aliasesText, axis: .vertical)
                     .lineLimit(2...6)
                     .textInputAutocapitalization(.words)
@@ -226,6 +235,7 @@ struct MobilePlaceCreationView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
+        .listRowInsets(formRowInsets)
     }
 
     private var showsScrapersSection: Bool {
@@ -242,10 +252,6 @@ struct MobilePlaceCreationView: View {
     }
 
     private var submitButtonTitle: String {
-        if isSubmitting {
-            return "Saving..."
-        }
-
         switch mode {
         case .create:
             return "Create"
@@ -256,57 +262,62 @@ struct MobilePlaceCreationView: View {
 
     private var logoSection: some View {
         Section("\(type.displayName) Image") {
-            PhotosPicker(selection: $selectedLogoImageItem, matching: .images) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(Color(uiColor: .secondarySystemGroupedBackground))
+            HStack(alignment: .center, spacing: 16) {
+                PhotosPicker(selection: $selectedLogoImageItem, matching: .images) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .fill(Color(uiColor: .secondarySystemGroupedBackground))
 
-                    if let selectedLogoImage {
-                        Image(uiImage: selectedLogoImage)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .clipped()
-                    } else if hasExistingLogo {
-                        RemoteImageView(url: existingLogoURL) { image in
-                            image
+                        if let selectedLogoImage {
+                            Image(uiImage: selectedLogoImage)
                                 .resizable()
                                 .scaledToFill()
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .clipped()
-                        } placeholder: {
+                        } else if hasExistingLogo {
+                            RemoteImageView(url: existingLogoURL) { image in
+                                image
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .clipped()
+                            } placeholder: {
+                                logoPlaceholder
+                            }
+                        } else {
                             logoPlaceholder
                         }
-                    } else {
-                        logoPlaceholder
                     }
+                    .frame(width: 104, height: 104)
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .strokeBorder(Color(uiColor: .separator).opacity(0.35), lineWidth: 1)
+                    )
                 }
-                .frame(width: 104, height: 104)
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(Color(uiColor: .separator).opacity(0.35), lineWidth: 1)
-                )
-            }
-            .buttonStyle(.plain)
-            .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
+                .buttonStyle(.plain)
 
-            if selectedLogoImage != nil || hasExistingLogo {
-                InlineActionButton(title: "Remove Image", systemImage: "trash", role: .destructive) {
-                    selectedLogoImageItem = nil
-                    selectedLogoImage = nil
-                    if existingLogoURL != nil {
-                        didRemoveExistingLogo = true
+                Spacer(minLength: 16)
+
+                if selectedLogoImage != nil || hasExistingLogo {
+                    InlineActionButton(title: "Remove Image", systemImage: "trash", role: .destructive) {
+                        selectedLogoImageItem = nil
+                        selectedLogoImage = nil
+                        if existingLogoURL != nil {
+                            didRemoveExistingLogo = true
+                        }
                     }
+                    .frame(minHeight: 44)
                 }
             }
+            .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
         }
     }
 
     @ViewBuilder
     private var detailsSection: some View {
         Section("Details") {
-            PersistentFormField("\(type.displayName) name") {
+            PersistentFormField("\(type.displayName) name", rowInsets: formRowInsets) {
                 TextField("", text: $name)
                     .textInputAutocapitalization(.words)
                     .autocorrectionDisabled()
@@ -314,7 +325,7 @@ struct MobilePlaceCreationView: View {
             }
 
             if case .edit = mode {
-                PersistentFormField("Who Is Going username") {
+                PersistentFormField("Who Is Going username", rowInsets: formRowInsets) {
                     TextField("", text: $slugText)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -327,18 +338,13 @@ struct MobilePlaceCreationView: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Description")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.secondary)
-
-                TextEditor(text: $descriptionText)
-                    .frame(minHeight: 100)
-                    .scrollContentBackground(.hidden)
-                    .padding(.horizontal, 2)
+            PersistentFormField("Description", rowInsets: formRowInsets) {
+                TextField("What should people know? (Optional)", text: $descriptionText, axis: .vertical)
+                    .lineLimit(3...)
+                    .accessibilityLabel("Description")
             }
 
-            PersistentFormField("Website") {
+            PersistentFormField("Website", rowInsets: formRowInsets) {
                 TextField("", text: $websiteText)
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
@@ -346,13 +352,14 @@ struct MobilePlaceCreationView: View {
                     .accessibilityLabel("Website")
             }
 
-            PersistentFormField("Instagram") {
+            PersistentFormField("Instagram", rowInsets: formRowInsets) {
                 TextField("", text: $instagramText)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .accessibilityLabel("Instagram")
             }
         }
+        .listRowInsets(formRowInsets)
     }
 
     @ViewBuilder
@@ -361,7 +368,7 @@ struct MobilePlaceCreationView: View {
             if isVenue {
                 venueGooglePlacesButton
 
-                PersistentFormField("Address") {
+                PersistentFormField("Address", rowInsets: formRowInsets) {
                     TextField("", text: $address)
                         .textInputAutocapitalization(.words)
                         .autocorrectionDisabled()
@@ -370,7 +377,7 @@ struct MobilePlaceCreationView: View {
             }
 
             let cityLabel = "City\(isVenue ? "" : " (optional)")"
-            PersistentFormField(cityLabel) {
+            PersistentFormField(cityLabel, rowInsets: formRowInsets) {
                 TextField("", text: $city)
                     .textInputAutocapitalization(.words)
                     .autocorrectionDisabled()
@@ -378,7 +385,7 @@ struct MobilePlaceCreationView: View {
             }
 
             let stateLabel = "State\(isVenue ? "" : " (optional)")"
-            PersistentFormField(stateLabel) {
+            PersistentFormField(stateLabel, rowInsets: formRowInsets) {
                 TextField("", text: $state)
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
@@ -407,6 +414,7 @@ struct MobilePlaceCreationView: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .listRowInsets(formRowInsets)
     }
 
     private var categoriesSection: some View {
@@ -463,6 +471,7 @@ struct MobilePlaceCreationView: View {
                 }
             }
         }
+        .listRowInsets(formRowInsets)
     }
 
     private var placeScrapersSection: some View {
@@ -489,7 +498,8 @@ struct MobilePlaceCreationView: View {
                                 : row.scraper == .posh
                                     ? "Posh URL"
                                     : "Scraper URL",
-                            text: scraperBinding(for: row.id, keyPath: \.searchString)
+                            text: scraperBinding(for: row.id, keyPath: \.searchString),
+                            rowInsets: formRowInsets
                         )
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -507,7 +517,6 @@ struct MobilePlaceCreationView: View {
                             venueScraperRows.removeAll { $0.id == row.id }
                         }
                     }
-                    .padding(.vertical, 4)
                 }
             }
 
@@ -515,6 +524,7 @@ struct MobilePlaceCreationView: View {
                 venueScraperRows.append(EditablePlaceScraperRow())
             }
         }
+        .listRowInsets(formRowInsets)
     }
 
     @ViewBuilder
@@ -552,6 +562,7 @@ struct MobilePlaceCreationView: View {
             }
             .disabled(isSubmitting || isDeleting)
         }
+        .listRowInsets(formRowInsets)
     }
 
     private var logoPlaceholder: some View {
@@ -640,6 +651,28 @@ struct MobilePlaceCreationView: View {
             websiteText = website
         }
         hours = place.hours
+    }
+
+    private var canSubmit: Bool {
+        guard !isSubmitting, !isReadOnlyPromoter,
+              !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        let city = city.trimmingCharacters(in: .whitespacesAndNewlines)
+        let state = state.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isVenue {
+            guard !city.isEmpty, state.count == 2 else { return false }
+        } else {
+            guard city.isEmpty == state.isEmpty,
+                  state.isEmpty || state.count == 2 else { return false }
+        }
+        if case .edit = mode {
+            let slug = slugText.trimmingCharacters(in: .whitespacesAndNewlines)
+                .replacingOccurrences(of: "@", with: "")
+            guard (3...100).contains(slug.count),
+                  slug.range(of: #"^[a-z0-9._]+$"#, options: .regularExpression) != nil else { return false }
+        }
+        let website = websiteText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !website.isEmpty && URL(string: normalizedWebsiteString(website)) == nil { return false }
+        return !instagramText.trimmingCharacters(in: .whitespacesAndNewlines).contains(" ")
     }
 
     private func submit() async {
@@ -1087,15 +1120,15 @@ struct GooglePlaceSearchSheet: View {
                     .ignoresSafeArea()
 
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: AppFormStyle.fieldSpacing) {
                         HStack(spacing: 10) {
                             Image(systemName: "magnifyingglass")
-                                .font(.system(size: 16, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.65))
+                                .font(AppFormStyle.inputFont)
+                                .foregroundStyle(.secondary)
 
                             TextField(placeholder, text: $query)
-                                .font(.system(size: 16, weight: .medium))
-                                .foregroundStyle(.white)
+                                .font(AppFormStyle.inputFont)
+                                .foregroundStyle(.primary)
                                 .tint(AppTheme.accentBlue)
                                 .textInputAutocapitalization(.words)
                                 .autocorrectionDisabled()
@@ -1107,30 +1140,20 @@ struct GooglePlaceSearchSheet: View {
                                 } label: {
                                     Image(systemName: "xmark.circle.fill")
                                         .font(.system(size: 16, weight: .semibold))
-                                        .foregroundStyle(.white.opacity(0.4))
+                                        .foregroundStyle(.secondary)
                                 }
                                 .buttonStyle(.plain)
                             }
                         }
-                        .padding(.horizontal, 16)
-                        .frame(height: 50)
-                        .background(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .fill(Color.white.opacity(0.08))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
-                        )
-                        .contentShape(Rectangle())
+                        .appFormInput()
                         .onTapGesture {
                             isSearchFocused = true
                         }
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 20)
                         .padding(.top, 12)
 
                         content
-                            .padding(.horizontal, 16)
+                            .padding(.horizontal, 20)
                     }
                     .padding(.bottom, 10)
                 }
@@ -1140,12 +1163,12 @@ struct GooglePlaceSearchSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
+                    SheetActionButton(kind: .cancel) {
                         dismiss()
                     }
                 }
             }
-            .alert(
+            .appAlert(
                 "Couldn't Load Place",
                 isPresented: Binding(
                     get: { selectionErrorMessage != nil },
@@ -1181,7 +1204,7 @@ struct GooglePlaceSearchSheet: View {
             } description: {
                 Text(loadError)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(.primary)
             .frame(maxWidth: .infinity, minHeight: 220)
         } else if viewModel.predictions.isEmpty {
             ContentUnavailableView {
@@ -1189,10 +1212,10 @@ struct GooglePlaceSearchSheet: View {
             } description: {
                 Text(normalizedQuery.isEmpty ? emptyPrompt : "No results matched your search.")
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(.primary)
             .frame(maxWidth: .infinity, minHeight: 240)
         } else {
-            LazyVStack(spacing: 12) {
+            LazyVStack(spacing: 0) {
                 ForEach(viewModel.predictions) { prediction in
                     Button {
                         Task {
@@ -1200,27 +1223,17 @@ struct GooglePlaceSearchSheet: View {
                         }
                     } label: {
                         HStack(spacing: 12) {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .fill(Color.white.opacity(0.08))
-
-                                Image(systemName: iconSystemName)
-                                    .font(.system(size: 17, weight: .semibold))
-                                    .foregroundStyle(AppTheme.accentBlue)
-                            }
-                            .frame(width: 46, height: 46)
-
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(prediction.primaryText)
-                                    .font(.system(size: 15, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                    .lineLimit(1)
+                                    .font(AppFormStyle.inputFont)
+                                    .foregroundStyle(.primary)
+                                    .fixedSize(horizontal: false, vertical: true)
 
                                 if let secondaryText = prediction.secondaryText {
                                     Text(secondaryText)
-                                        .font(.system(size: 13, weight: .medium))
-                                        .foregroundStyle(.white.opacity(0.58))
-                                        .lineLimit(2)
+                                        .font(AppFormStyle.helperFont)
+                                        .foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
 
@@ -1231,20 +1244,20 @@ struct GooglePlaceSearchSheet: View {
                                     .tint(.white)
                             }
                         }
-                        .padding(12)
-                        .background(
-                            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                .fill(Color.white.opacity(0.06))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                .strokeBorder(.white.opacity(0.05), lineWidth: 1)
-                        )
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .disabled(selectedPlaceID != nil)
+                    if prediction.id != viewModel.predictions.last?.id {
+                        AppFormSeparator()
+                    }
                 }
             }
+            .background(AppFormStyle.inputBackground, in: RoundedRectangle(cornerRadius: AppFormStyle.cornerRadius))
+            .clipShape(RoundedRectangle(cornerRadius: AppFormStyle.cornerRadius))
         }
     }
 

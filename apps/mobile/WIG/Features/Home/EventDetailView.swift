@@ -567,6 +567,15 @@ struct EventDetailView: View {
     private var topTrailingControls: some View {
         HStack(spacing: 10) {
             Menu {
+            if currentEvent.canEdit || appSession.isAdmin {
+                Button {
+                    closeRSVPMenu()
+                    isEditEventPresented = true
+                } label: {
+                    Label("Edit Event", systemImage: "calendar")
+                }
+            }
+
             Button {
                 AppAnalytics.log(.share, ["content_type": "event", "method": "system_share_sheet"])
                 isShareSheetPresented = true
@@ -585,15 +594,6 @@ struct EventDetailView: View {
                     isEventPromotionEditorPresented = true
                 } label: {
                     Label("Manage Promoting", systemImage: "megaphone")
-                }
-            }
-
-            if currentEvent.canEdit || appSession.isAdmin {
-                Button {
-                    closeRSVPMenu()
-                    isEditEventPresented = true
-                } label: {
-                    Label("Edit Event", systemImage: "calendar")
                 }
             }
 
@@ -1753,15 +1753,26 @@ struct EventDetailView: View {
     }
 
     private var goingAttendees: [EventSocialRSVP] {
-        displayedEvent.friendsGoing
+        orderedAttendees(displayedEvent.friendsGoing)
     }
 
     private var interestedAttendees: [EventSocialRSVP] {
-        displayedEvent.friendsInterested
+        orderedAttendees(displayedEvent.friendsInterested)
     }
 
     private var notGoingAttendees: [EventSocialRSVP] {
-        displayedEvent.friendsNotGoing + displayedNotGoingAttendees
+        orderedAttendees(displayedEvent.friendsNotGoing + displayedNotGoingAttendees)
+    }
+
+    private func orderedAttendees(_ attendees: [EventSocialRSVP]) -> [EventSocialRSVP] {
+        let partnerID = partnerSocialUser?.id
+        var seenUserIDs = Set<String>()
+        let uniqueAttendees = attendees.filter { seenUserIDs.insert($0.user.id).inserted }
+        // Partner mirroring prepends its RSVP, so explicitly prioritize You at
+        // presentation time while preserving everyone else's existing order.
+        return uniqueAttendees.filter { $0.user.isCurrentUser }
+            + uniqueAttendees.filter { !$0.user.isCurrentUser && $0.user.id == partnerID }
+            + uniqueAttendees.filter { !$0.user.isCurrentUser && $0.user.id != partnerID }
     }
 
     private var friendGoingAttendees: [EventSocialRSVP] {
@@ -3639,13 +3650,13 @@ private struct EventPromotionEditorSheet: View {
             .navigationTitle("Manage Promoting")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(isSaving ? "Saving…" : "Save") { Task { await save() } }.disabled(isSaving)
+                ToolbarItem(placement: .cancellationAction) { SheetActionButton(kind: .cancel) { dismiss() } }
+                SheetConfirmationToolbarItem(placement: .confirmationAction) {
+                    SheetActionButton(kind: .confirm) { Task { await save() } }.disabled(isSaving)
                 }
             }
         }
-        .alert("Unable to Update", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
+        .appAlert("Unable to Update", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(errorMessage ?? "Please try again.") }
     }

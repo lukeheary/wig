@@ -131,7 +131,7 @@ struct PlaceDetailView: View {
         .overlay(alignment: .top) {
             placeTopControls
         }
-        .alert(unfollowAlertTitle, isPresented: $isUnfollowConfirmationPresented) {
+        .appAlert(unfollowAlertTitle, isPresented: $isUnfollowConfirmationPresented) {
             if case .loaded(let detail) = viewModel.state {
                 Button("Unfollow", role: .destructive) {
                     UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
@@ -148,7 +148,7 @@ struct PlaceDetailView: View {
 
             Button("Cancel", role: .cancel) {}
         }
-        .alert(hideFromHomeAlertTitle, isPresented: $isHideFromHomeConfirmationPresented) {
+        .appAlert(hideFromHomeAlertTitle, isPresented: $isHideFromHomeConfirmationPresented) {
             if case .loaded(let detail) = viewModel.state {
                 Button("Hide", role: .destructive) {
                     UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
@@ -167,7 +167,7 @@ struct PlaceDetailView: View {
         } message: {
             Text(hideFromHomeAlertMessage)
         }
-        .alert("Couldn’t Update Home", isPresented: homeVisibilityErrorBinding) {
+        .appAlert("Couldn’t Update Home", isPresented: homeVisibilityErrorBinding) {
             Button("OK") {
                 viewModel.clearHomeVisibilityError()
             }

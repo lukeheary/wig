@@ -1,5 +1,5 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { eventSeries, events } from "@/server/db/schema";
+import { eventSeries, eventSeriesExclusions, events } from "@/server/db/schema";
 import { generateNanoId } from "@/lib/nano-id";
 import {
   mapEventSeriesCategoryData,
@@ -731,77 +731,100 @@ export async function materializeEventSeries(
   let firstCreatedEventId: string | null = null;
   let firstCreatedEventPublicId: string | null = null;
 
-  for (const series of activeSeries) {
-    const occurrenceStarts = buildSeriesOccurrences(
-      series,
-      windowStart,
-      windowEnd
-    );
+  for (const candidate of activeSeries) {
+    await db.transaction(async (tx: any) => {
+      // Serialize with intentional deletions so a cron that was already running
+      // cannot recreate an occurrence after the delete has committed.
+      const [lockedSeries] = await tx
+        .select()
+        .from(eventSeries)
+        .where(
+          and(eq(eventSeries.id, candidate.id), eq(eventSeries.isActive, true))
+        )
+        .for("update");
+      if (!lockedSeries) return;
+      const series = {
+        ...lockedSeries,
+        categoryLinks: candidate.categoryLinks,
+      };
+      const exclusions = await tx
+        .select({ startAt: eventSeriesExclusions.startAt })
+        .from(eventSeriesExclusions)
+        .where(eq(eventSeriesExclusions.seriesId, series.id));
+      const excludedStarts = new Set<number>(
+        exclusions.map((row: { startAt: Date }) => row.startAt.getTime())
+      );
+      const occurrenceStarts = buildSeriesOccurrences(
+        series,
+        windowStart,
+        windowEnd
+      ).filter((startAt) => !excludedStarts.has(startAt.getTime()));
 
-    if (occurrenceStarts.length > 0) {
-      const durationMinutes = getSeriesDurationMinutes(series);
-      const values = occurrenceStarts.map((startAt) => {
-        return {
-          publicId: generateNanoId(),
-          seriesId: series.id,
-          venueId: series.venueId,
-          organizerId: series.organizerId,
-          createdByUserId: series.createdByUserId,
-          title: series.title,
-          description: series.description,
-          coverImageUrl: series.coverImageUrl,
-          eventUrl: series.eventUrl,
-          source: series.source,
-          externalId: null,
-          startAt,
-          timeZone: series.timeZone,
-          endAt:
-            durationMinutes == null
-              ? null
-              : new Date(startAt.getTime() + durationMinutes * 60 * 1000),
-          address: series.address,
-          city: series.city,
-          state: series.state,
-          visibility: series.visibility,
-          status: series.status,
-        };
-      });
-
-      const inserted: Array<{ id: string; publicId: string }> = await db
-        .insert(events)
-        .values(values)
-        .onConflictDoNothing({
-          target: [events.seriesId, events.startAt],
-        })
-        .returning({
-          id: events.id,
-          publicId: events.publicId,
+      if (occurrenceStarts.length > 0) {
+        const durationMinutes = getSeriesDurationMinutes(series);
+        const values = occurrenceStarts.map((startAt) => {
+          return {
+            publicId: generateNanoId(),
+            seriesId: series.id,
+            venueId: series.venueId,
+            organizerId: series.organizerId,
+            createdByUserId: series.createdByUserId,
+            title: series.title,
+            description: series.description,
+            coverImageUrl: series.coverImageUrl,
+            eventUrl: series.eventUrl,
+            source: series.source,
+            externalId: null,
+            startAt,
+            timeZone: series.timeZone,
+            endAt:
+              durationMinutes == null
+                ? null
+                : new Date(startAt.getTime() + durationMinutes * 60 * 1000),
+            address: series.address,
+            city: series.city,
+            state: series.state,
+            visibility: series.visibility,
+            status: series.status,
+          };
         });
 
-      if (inserted.length > 0) {
-        createdEvents += inserted.length;
-        if (!firstCreatedEventId) {
-          firstCreatedEventId = inserted[0]?.id ?? null;
-          firstCreatedEventPublicId = inserted[0]?.publicId ?? null;
-        }
+        const inserted: Array<{ id: string; publicId: string }> = await tx
+          .insert(events)
+          .values(values)
+          .onConflictDoNothing({
+            target: [events.seriesId, events.startAt],
+          })
+          .returning({
+            id: events.id,
+            publicId: events.publicId,
+          });
 
-        const categoryKeys = getSeriesCategoryKeys(series);
-        if (categoryKeys.length > 0) {
-          await Promise.all(
-            inserted.map((eventRow: { id: string }) =>
-              setEventCategoryKeys(db, eventRow.id, categoryKeys, {
-                activeOnly: true,
-              })
-            )
-          );
+        if (inserted.length > 0) {
+          createdEvents += inserted.length;
+          if (!firstCreatedEventId) {
+            firstCreatedEventId = inserted[0]?.id ?? null;
+            firstCreatedEventPublicId = inserted[0]?.publicId ?? null;
+          }
+
+          const categoryKeys = getSeriesCategoryKeys(series);
+          if (categoryKeys.length > 0) {
+            await Promise.all(
+              inserted.map((eventRow: { id: string }) =>
+                setEventCategoryKeys(tx, eventRow.id, categoryKeys, {
+                  activeOnly: true,
+                })
+              )
+            );
+          }
         }
       }
-    }
 
-    await db
-      .update(eventSeries)
-      .set({ lastGeneratedAt: now })
-      .where(eq(eventSeries.id, series.id));
+      await tx
+        .update(eventSeries)
+        .set({ lastGeneratedAt: now })
+        .where(eq(eventSeries.id, series.id));
+    });
   }
 
   return {

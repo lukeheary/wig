@@ -539,23 +539,17 @@ struct EditMemberRoleView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                        .foregroundStyle(.white.opacity(0.7))
+                    SheetActionButton(kind: .cancel) { dismiss() }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    if isSubmitting {
-                        ProgressView()
-                    } else {
-                        Button("Save") { Task { await save() } }
-                            .fontWeight(.semibold)
-                            .disabled(selectedRole == member.role || isRemoving)
-                    }
+                SheetConfirmationToolbarItem(placement: .confirmationAction) {
+                    SheetActionButton(kind: .confirm) { Task { await save() } }
+                        .disabled(isSubmitting || selectedRole == member.role || isRemoving)
                 }
             }
-            .alert("Couldn't Update Role", isPresented: $showError) {
+            .appAlert("Couldn't Update Role", isPresented: $showError) {
                 Button("OK") {}
             }
-            .alert("Remove \(member.name)?", isPresented: $isRemoveConfirmationPresented) {
+            .appAlert("Remove \(member.name)?", isPresented: $isRemoveConfirmationPresented) {
                 Button("Remove", role: .destructive) {
                     Task { await remove() }
                 }
@@ -563,7 +557,7 @@ struct EditMemberRoleView: View {
             } message: {
                 Text("This person will no longer be able to manage this place.")
             }
-            .alert("Couldn't Remove Member", isPresented: $showRemoveError) {
+            .appAlert("Couldn't Remove Member", isPresented: $showRemoveError) {
                 Button("OK") {}
             }
         }

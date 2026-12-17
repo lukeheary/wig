@@ -852,6 +852,19 @@ export const eventSeries = pgTable(
   })
 );
 
+// Explicitly removed occurrences survive event-row deletion and regeneration.
+export const eventSeriesExclusions = pgTable(
+  "event_series_exclusions",
+  {
+    seriesId: uuid("series_id").notNull().references(() => eventSeries.id, { onDelete: "cascade" }),
+    startAt: timestamp("start_at").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.seriesId, table.startAt] }),
+  })
+);
+
 export const eventSeriesRelations = relations(eventSeries, ({ one, many }) => ({
   venue: one(places, {
     fields: [eventSeries.venueId],

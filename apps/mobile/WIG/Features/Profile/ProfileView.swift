@@ -1,4 +1,5 @@
 import ClerkKit
+import LinkPresentation
 import PhotosUI
 import SwiftUI
 import UIKit
@@ -9,7 +10,7 @@ private struct SignOutConfirmationAlertModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("Sign Out?", isPresented: $isPresented) {
+            .appAlert("Sign Out?", isPresented: $isPresented) {
                 Button("Cancel", role: .cancel) {}
                 Button("Sign Out", role: .destructive, action: onSignOut)
             } message: {
@@ -160,7 +161,7 @@ struct ProfileView: View {
                         await handleSelectedAvatarPhoto(item)
                     }
                 }
-                .alert(
+                .appAlert(
                     "Couldn't Update Photo",
                     isPresented: Binding(
                         get: { viewModel.avatarUploadError != nil },
@@ -175,7 +176,7 @@ struct ProfileView: View {
                 } message: {
                     Text(viewModel.avatarUploadError ?? "Please try again.")
                 }
-                .alert(
+                .appAlert(
                     "Partner Update Failed",
                     isPresented: Binding(
                         get: { partnerErrorMessage != nil },
@@ -190,7 +191,7 @@ struct ProfileView: View {
                 } message: {
                     Text(partnerErrorMessage ?? "Please try again.")
                 }
-                .alert(
+                .appAlert(
                     "Couldn't Update Request",
                     isPresented: Binding(
                         get: { friendRequestActionErrorMessage != nil },
@@ -264,7 +265,7 @@ struct ProfileView: View {
                     )
                 ) {
                     if let profileShareURL {
-                        ProfileShareSheet(activityItems: [profileShareURL])
+                        ProfileShareSheet(url: profileShareURL)
                     }
                 }
         }
@@ -936,34 +937,12 @@ private struct ManagePromotingView: View {
                     .foregroundStyle(.white)
 
                 HStack {
-                    Button { dismiss() } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 46, height: 46)
-                            .profileLiquidGlass(in: Circle())
-                    }
-                    .buttonStyle(.plain)
+                    SheetActionButton(kind: .cancel, presentation: .header) { dismiss() }
                     Spacer()
 
-                    Button {
+                    SheetActionButton(kind: .confirm, presentation: .header) {
                         Task { await saveChanges() }
-                    } label: {
-                        if isSaving {
-                            ProgressView()
-                                .tint(.white)
-                                .frame(width: 66, height: 46)
-                                .profileLiquidGlass(in: Capsule())
-                        } else {
-                            Text("Save")
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundStyle(hasChanges ? .white : .white.opacity(0.35))
-                                .padding(.horizontal, 16)
-                                .frame(height: 46)
-                                .profileLiquidGlass(in: Capsule())
-                        }
                     }
-                    .buttonStyle(.plain)
                     .disabled(!hasChanges || isSaving)
                 }
             }
@@ -1137,7 +1116,7 @@ private struct ManagePromotingView: View {
                     .allowsHitTesting(false)
             }
         }
-        .alert("Unable to Update", isPresented: Binding(
+        .appAlert("Unable to Update", isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
         )) {
@@ -1439,7 +1418,7 @@ private struct MobileBlockedUsersView: View {
         .task {
             await load()
         }
-        .alert(item: $userBeingUnblocked) { user in
+        .appAlert(item: $userBeingUnblocked) { user in
             Alert(
                 title: Text("Unblock \(user.name)?"),
                 message: Text("Your previous friendship or partner relationship won't be restored."),
@@ -1449,7 +1428,7 @@ private struct MobileBlockedUsersView: View {
                 secondaryButton: .cancel()
             )
         }
-        .alert(
+        .appAlert(
             "Couldn't Update Blocked Users",
             isPresented: Binding(
                 get: { errorMessage != nil },
@@ -1533,6 +1512,7 @@ private struct MobileEditProfileView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
         .background(SwipeBackEnabler())
         .navigationBarBackButtonHidden()
         .overlay(alignment: .topLeading) {
@@ -1602,13 +1582,53 @@ private enum ProfileShareURL {
 }
 
 private struct ProfileShareSheet: UIViewControllerRepresentable {
-    let activityItems: [Any]
+    let url: URL
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: activityItems, applicationActivities: nil)
+        UIActivityViewController(
+            activityItems: [ProfileShareItemSource(url: url)],
+            applicationActivities: nil
+        )
     }
 
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+}
+
+private final class ProfileShareItemSource: NSObject, UIActivityItemSource {
+    private let url: URL
+
+    init(url: URL) {
+        self.url = url
+        super.init()
+    }
+
+    func activityViewControllerPlaceholderItem(_ activityViewController: UIActivityViewController) -> Any {
+        url
+    }
+
+    func activityViewController(
+        _ activityViewController: UIActivityViewController,
+        itemForActivityType activityType: UIActivity.ActivityType?
+    ) -> Any? {
+        url
+    }
+
+    func activityViewControllerLinkMetadata(_ activityViewController: UIActivityViewController) -> LPLinkMetadata? {
+        let metadata = LPLinkMetadata()
+        metadata.originalURL = url
+        metadata.url = url
+        metadata.title = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+            ?? "Who Is Going"
+
+        // Use the opaque, full-resolution square artwork. A compiled home-screen
+        // icon can carry system masking/presentation that is unsuitable for a
+        // link thumbnail. Keep ShareAppIcon identical to the AppIcon source.
+        if let icon = UIImage(named: "ShareAppIcon") {
+            metadata.iconProvider = NSItemProvider(object: icon)
+            metadata.imageProvider = NSItemProvider(object: icon)
+        }
+        return metadata
+    }
 }
 
 private enum UserProfileConfirmation: Identifiable {
@@ -1692,12 +1712,12 @@ struct UserProfileView: View {
                     await profile
                 }
             }
-            .alert("Partner Request Sent", isPresented: $showsPartnerRequestSent) {
+            .appAlert("Partner Request Sent", isPresented: $showsPartnerRequestSent) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text("They can accept or decline your request from Requests in their profile.")
             }
-            .alert("Couldn't Send Partner Request", isPresented: Binding(
+            .appAlert("Couldn't Send Partner Request", isPresented: Binding(
                 get: { partnerRequestError != nil },
                 set: { if !$0 { partnerRequestError = nil } }
             )) {
@@ -1705,7 +1725,7 @@ struct UserProfileView: View {
             } message: {
                 Text(partnerRequestError ?? "Please try again.")
             }
-            .alert(item: $pendingConfirmation) { confirmation in
+            .appAlert(item: $pendingConfirmation) { confirmation in
                 switch confirmation {
                 case .sendPartnerRequest(let profile):
                     Alert(
@@ -1745,7 +1765,7 @@ struct UserProfileView: View {
                     )
                 }
             }
-            .alert(
+            .appAlert(
                 "Couldn't Block User",
                 isPresented: Binding(
                     get: { blockErrorMessage != nil },
@@ -1769,7 +1789,7 @@ struct UserProfileView: View {
                 )
             ) {
                 if let profileShareURL {
-                    ProfileShareSheet(activityItems: [profileShareURL])
+                    ProfileShareSheet(url: profileShareURL)
                 }
             }
             .task(id: userProfileEventPrefetchKey) {
@@ -3371,7 +3391,7 @@ private struct MyFriendsView: View {
             Task { await refreshPartner() }
         }
         .refreshable { await refreshPartner() }
-        .alert("Remove Partner?", isPresented: Binding(
+        .appAlert("Remove Partner?", isPresented: Binding(
             get: { pendingPartnerRemoval != nil },
             set: { if !$0 { pendingPartnerRemoval = nil } }
         )) {
@@ -3387,7 +3407,7 @@ private struct MyFriendsView: View {
                 Text("Remove \(request.partner.firstName ?? request.partner.username) as your partner?")
             }
         }
-        .alert("Couldn’t Refresh Partner", isPresented: Binding(
+        .appAlert("Couldn’t Refresh Partner", isPresented: Binding(
             get: { partnerRefreshError != nil },
             set: { if !$0 { partnerRefreshError = nil } }
         )) {
@@ -3398,7 +3418,7 @@ private struct MyFriendsView: View {
             guard selectedSection == .blocked else { return }
             await loadBlockedUsersIfNeeded()
         }
-        .alert(
+        .appAlert(
             "Remove Friend?",
             isPresented: Binding(
                 get: { pendingFriendRemoval != nil },
@@ -3424,7 +3444,7 @@ private struct MyFriendsView: View {
                 Text("Remove \(pendingFriendRemoval.name) from your friends?")
             }
         }
-        .alert(item: $pendingUnblock) { user in
+        .appAlert(item: $pendingUnblock) { user in
             Alert(
                 title: Text("Unblock \(user.name)?"),
                 message: Text("They’ll be able to find your profile and send you a friend request again. Your previous friendship or partner relationship won’t be restored."),
@@ -3434,7 +3454,7 @@ private struct MyFriendsView: View {
                 secondaryButton: .cancel()
             )
         }
-        .alert(
+        .appAlert(
             "Couldn’t Update Blocked Users",
             isPresented: Binding(
                 get: { blockedUsersErrorMessage != nil },
@@ -3761,7 +3781,7 @@ private struct PartnerPickerSheet: View {
             .padding(.bottom, 26)
         }
 
-        .alert(item: $pendingPartner) { friend in
+        .appAlert(item: $pendingPartner) { friend in
             Alert(
                 title: Text("Add \(friend.name) as your partner?"),
                 message: Text("This will send \(friend.name) a partner request. They’ll need to accept before either of you can manage RSVP statuses for both of you."),
@@ -4121,7 +4141,7 @@ private struct FriendRequestsView: View {
             guard !isPartnerBusy else { return }
             Task { await loadPartnerRequest() }
         }
-        .alert("Couldn't Update Partner Request", isPresented: Binding(
+        .appAlert("Couldn't Update Partner Request", isPresented: Binding(
             get: { partnerError != nil },
             set: { if !$0 { partnerError = nil } }
         )) {
@@ -4138,7 +4158,7 @@ private struct FriendRequestsView: View {
         .onChange(of: sourceSentRequests) { _, newRequests in
             sentRequests = newRequests
         }
-        .alert(item: $pendingDeleteRequest) { request in
+        .appAlert(item: $pendingDeleteRequest) { request in
             Alert(
                 title: Text("Decline friend request?"),
                 message: Text("Decline the friend request from \(request.name)?"),
@@ -4549,7 +4569,7 @@ struct RequestsPageView: View {
         .refreshable {
             await viewModel.load(using: apiClient, forceRefresh: true)
         }
-        .alert(
+        .appAlert(
             "Couldn't Update Request",
             isPresented: Binding(
                 get: { errorMessage != nil },
@@ -5164,7 +5184,7 @@ struct MobileHelpAndFeedbackView: View {
             NavigationStack { MobileNewSupportRequestView() }
         }
         .task { await viewModel.load(using: apiClient) }
-        .alert(
+        .appAlert(
             "Couldn’t Load Support Requests",
             isPresented: Binding(
                 get: { viewModel.errorMessage != nil },
@@ -5367,7 +5387,7 @@ struct MobileNewSupportRequestView: View {
             .padding(.horizontal, 16)
             .padding(.top, 16)
         }
-        .alert("Message Sent", isPresented: $isSuccessPresented) {
+        .appAlert("Message Sent", isPresented: $isSuccessPresented) {
             Button("Done") { dismiss() }
         } message: {
             Text("Thanks for reaching out. Your request was sent to our support team.")
@@ -5700,7 +5720,7 @@ struct AdminSupportRequestsView: View {
             .padding(.horizontal, 16)
         }
         .task { await viewModel.load(using: apiClient) }
-        .alert(
+        .appAlert(
             "Couldn’t Load Support Requests",
             isPresented: Binding(
                 get: { viewModel.errorMessage != nil },
@@ -5885,7 +5905,7 @@ private struct AdminSupportTicketDetailView: View {
             }
             .padding(.horizontal, 16)
         }
-        .alert(
+        .appAlert(
             "Couldn’t Update Request",
             isPresented: Binding(
                 get: { errorMessage != nil },
@@ -5935,7 +5955,7 @@ private struct AdminSettingsActionButton: View {
         Button(action: action) {
             HStack(spacing: 14) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .fill(Color.white.opacity(0.08))
 
                     Image(systemName: systemImage)
@@ -5954,15 +5974,14 @@ private struct AdminSettingsActionButton: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.4))
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(ProfileTheme.cardBackground)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(.white.opacity(0.08), lineWidth: 1)
             )
         }
@@ -6206,7 +6225,7 @@ private struct AdminScrapersView: View {
                 self.selectedScraperID = viewModel.scraperRows.first?.id
             }
         }
-        .alert("Run All Posh Scrapers?", isPresented: $isRunAllPoshConfirmationPresented) {
+        .appAlert("Run All Posh Scrapers?", isPresented: $isRunAllPoshConfirmationPresented) {
             Button("Cancel", role: .cancel) {}
             Button("Run All") {
                 Task { await viewModel.runAllPosh(using: apiClient) }
@@ -6214,7 +6233,7 @@ private struct AdminScrapersView: View {
         } message: {
             Text("This will run and sync all \(poshScraperCount) configured Posh scrapers.")
         }
-        .alert(
+        .appAlert(
             "Posh Scrapers Complete",
             isPresented: Binding(
                 get: { viewModel.batchPoshResultMessage != nil },
@@ -6951,7 +6970,7 @@ private struct AdminMetroAreaDetailView: View {
             }
             .padding(.horizontal, 16)
         }
-        .alert("Delete \(metroArea.name)?", isPresented: $isDeleteConfirmationPresented) {
+        .appAlert("Delete \(metroArea.name)?", isPresented: $isDeleteConfirmationPresented) {
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
                 Task { await deleteMetroArea() }
@@ -7131,18 +7150,18 @@ private struct MetroAreaCreationView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
+                    SheetActionButton(kind: .cancel) {
                         dismiss()
                     }
                 }
 
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
+                SheetConfirmationToolbarItem(placement: .confirmationAction) {
+                    SheetActionButton(kind: .confirm, title: "Add") {
                         Task {
                             await submit()
                         }
                     }
-                    .disabled(isSubmitting)
+                    .disabled(!canSubmit)
                 }
             }
             .sheet(isPresented: $isCitySearchPresented) {
@@ -7156,7 +7175,7 @@ private struct MetroAreaCreationView: View {
                     selectedCityDetail = detail
                 }
             }
-            .alert(
+            .appAlert(
                 "Couldn't Add Metro Area",
                 isPresented: Binding(
                     get: { alertMessage != nil },
@@ -7181,6 +7200,15 @@ private struct MetroAreaCreationView: View {
 
         let cityName = selectedCityDetail.city.ifEmpty(selectedCityDetail.name)
         return "\(cityName), \(selectedCityDetail.state)"
+    }
+
+    private var canSubmit: Bool {
+        guard !isSubmitting, let city = selectedCityDetail,
+              !city.city.ifEmpty(city.name).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              city.state.trimmingCharacters(in: .whitespacesAndNewlines).count == 2,
+              city.latitude != nil, city.longitude != nil,
+              let radius = Double(radiusMiles), (1...200).contains(radius) else { return false }
+        return true
     }
 
     private func submit() async {
@@ -7371,35 +7399,19 @@ private struct AvatarCropView: View {
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    glassToolbarButton("Cancel") {
+                    SheetActionButton(kind: .cancel) {
                         dismiss()
                     }
                 }
 
-                ToolbarItem(placement: .topBarTrailing) {
-                    glassToolbarButton("Done") {
+                SheetConfirmationToolbarItem(placement: .topBarTrailing) {
+                    SheetActionButton(kind: .confirm, title: "Done") {
                         guard let croppedImage = croppedImage(side: cropSide) else { return }
                         onCrop(croppedImage)
                         dismiss()
                     }
                 }
             }
-        }
-    }
-
-    @ViewBuilder
-    private func glassToolbarButton(_ title: String, action: @escaping () -> Void) -> some View {
-        if #available(iOS 26.0, *) {
-            Button(title, action: action)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(.white)
-        } else {
-            Button(title, action: action)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 14)
-                .frame(height: 38)
-                .background(.ultraThinMaterial, in: Capsule())
         }
     }
 

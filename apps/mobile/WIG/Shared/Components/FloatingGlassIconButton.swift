@@ -189,6 +189,87 @@ struct FloatingGlassIconButton: View {
     }
 }
 
+// Shared by sheet toolbars and custom headers. The icon stays stable while
+// work is pending; callers disable the action to prevent duplicate submissions.
+struct SheetConfirmationToolbarItem<Content: View>: ToolbarContent {
+    var placement: ToolbarItemPlacement = .confirmationAction
+    @ViewBuilder let content: () -> Content
+
+    var body: some ToolbarContent {
+        if #available(iOS 26.0, *) {
+            ToolbarItem(placement: placement, content: content)
+                .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: placement, content: content)
+        }
+    }
+}
+
+struct SheetActionButton: View {
+    @Environment(\.isEnabled) private var isEnabled
+
+    enum Kind {
+        case cancel, confirm
+    }
+
+    enum Presentation {
+        case toolbar, header
+    }
+
+    let kind: Kind
+    var title: String = "Save"
+    var presentation: Presentation = .toolbar
+    let action: () -> Void
+
+    @ViewBuilder
+    var body: some View {
+        if kind == .confirm {
+            confirmationButton
+        } else if presentation == .toolbar {
+            // The toolbar supplies its native background; don't layer another
+            // glass effect on top of it.
+            cancelButton
+                .controlSize(.large)
+        } else if #available(iOS 26.0, *) {
+            cancelButton
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .controlSize(.large)
+        } else {
+            cancelButton
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.circle)
+                .controlSize(.large)
+        }
+    }
+
+    private var confirmationButton: some View {
+        Button(action: action) {
+            Image(systemName: "checkmark")
+                .resizable()
+                .scaledToFit()
+                .fontWeight(.semibold)
+                .frame(width: 17, height: 17)
+                .foregroundStyle(isEnabled ? Color.black : Color.secondary)
+                .frame(width: 46, height: 46)
+                .background(isEnabled ? AppTheme.accentBlue : Color(uiColor: .tertiarySystemFill), in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+    }
+
+    private var cancelButton: some View {
+        Button(action: action) {
+            Label("Cancel", systemImage: "xmark")
+                .labelStyle(.iconOnly)
+        }
+        .tint(.primary)
+        .foregroundStyle(isEnabled ? Color.primary : Color.secondary)
+    }
+
+}
+
 struct UserAvatarView: View {
     let imageURL: URL?
     let name: String
