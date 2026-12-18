@@ -20,9 +20,6 @@ export const metadata: Metadata = {
   metadataBase: new URL(metadataBaseUrl),
   title: "WIG",
   description: "Discover local events and connect with your community",
-  icons: {
-    icon: "/wig-logo.svg",
-  },
 };
 
 export const viewport: Viewport = {
