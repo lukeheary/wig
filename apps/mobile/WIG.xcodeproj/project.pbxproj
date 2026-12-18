@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F74D192E51B24E4BA6BE3748 /* AppLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A082BE46EF95456BAF573181 /* AppLink.swift */; };
 		0225D821CFF385E0C146E58A /* RemoteImageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4B12A3FE36D056CEF6A6FBD /* RemoteImageView.swift */; };
 		02A19F1536EC643E3CD2B226 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = C47EB2040C338297AF811986 /* AppConfig.swift */; };
 		03091A08CECDB18FE3FED12A /* FloatingGlassIconButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A87D39D7D4AE13FC019729E /* FloatingGlassIconButton.swift */; };
@@ -66,6 +67,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		A082BE46EF95456BAF573181 /* AppLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLink.swift; sourceTree = "<group>"; };
 		042BFE9D9AEF36729D6E23BB /* MobileEventCreationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileEventCreationView.swift; sourceTree = "<group>"; };
 		06DBD4E356DEF2762352E743 /* PlaceDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceDetail.swift; sourceTree = "<group>"; };
 		0B7253E663E8722D44179A1A /* VenuesViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VenuesViewModel.swift; sourceTree = "<group>"; };
@@ -265,6 +267,7 @@
 				C15D7C85207F4609AB772D32 /* AccountSearchHistory.swift */,
 				E9F25C520369E8D97B2E2329 /* AppSession.swift */,
 				1EFBA2EF2E31AA35C105FDAB /* MobileCategoryStore.swift */,
+				A082BE46EF95456BAF573181 /* AppLink.swift */,
 				2E3FAB7835F02E2A61D359A6 /* PushNotificationManager.swift */,
 				93B648A6CF116F820A4EC31A /* String+RelativeFormatting.swift */,
 				82C91109B59814E2F5A0DF89 /* UIImage+Upload.swift */,
@@ -461,6 +464,7 @@
 				26D01C44D4ACCFD2B48B0892 /* NotificationSettingsView.swift in Sources */,
 				E739B9DB76E84E05B95091F8 /* DefaultEventCityView.swift in Sources */,
 				EB8A3E83F0D299B213D891C6 /* ProfileViewModel.swift in Sources */,
+				F74D192E51B24E4BA6BE3748 /* AppLink.swift in Sources */,
 				BE1C8C89A68F9AFC929AA8E1 /* PushNotificationManager.swift in Sources */,
 				0225D821CFF385E0C146E58A /* RemoteImageView.swift in Sources */,
 				9196A75A5399103EDDB45E99 /* ScreenPlaceholderView.swift in Sources */,
@@ -610,14 +614,14 @@
 				CODE_SIGN_ENTITLEMENTS = WIG/Support/WIG.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 32;
+				CURRENT_PROJECT_VERSION = 33;
 				DEVELOPMENT_TEAM = V347D294CZ;
 				INFOPLIST_FILE = WIG/Support/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.3;
+				MARKETING_VERSION = 1.0.4;
 				PRODUCT_NAME = WIG;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -699,14 +703,14 @@
 				CODE_SIGN_ENTITLEMENTS = WIG/Support/WIG.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 32;
+				CURRENT_PROJECT_VERSION = 33;
 				DEVELOPMENT_TEAM = V347D294CZ;
 				INFOPLIST_FILE = WIG/Support/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.3;
+				MARKETING_VERSION = 1.0.4;
 				PRODUCT_NAME = WIG;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -724,14 +728,14 @@
 				CODE_SIGN_ENTITLEMENTS = WIG/Support/WIG.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 32;
+				CURRENT_PROJECT_VERSION = 33;
 				DEVELOPMENT_TEAM = V347D294CZ;
 				INFOPLIST_FILE = WIG/Support/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.3;
+				MARKETING_VERSION = 1.0.4;
 				PRODUCT_NAME = WIG;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

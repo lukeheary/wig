@@ -6,6 +6,8 @@ import UserNotifications
 
 enum PushNotificationDestination: Hashable, Sendable {
     case event(String)
+    case profile(String)
+    case place(String)
     case profileRequests
 
     init?(userInfo: [AnyHashable: Any]) {
@@ -50,6 +52,7 @@ enum PushNotificationDestination: Hashable, Sendable {
 struct PushNotificationNavigation: Identifiable, Equatable, Sendable {
     let id = UUID()
     let destination: PushNotificationDestination
+    let requiresAuthentication: Bool
 }
 
 @MainActor
@@ -64,8 +67,17 @@ final class PushNotificationManager: NSObject, ObservableObject {
     // Retain taps until the app shell and authentication are ready, including cold launches.
     @Published private(set) var pendingNavigation: PushNotificationNavigation?
 
-    func navigate(to destination: PushNotificationDestination) {
-        pendingNavigation = PushNotificationNavigation(destination: destination)
+    func handleUniversalLink(_ url: URL) {
+        guard let link = AppLink(url: url) else { return }
+        switch link {
+        case .event(let identifier): navigate(to: .event(identifier), requiresAuthentication: false)
+        case .profile(let username): navigate(to: .profile(username), requiresAuthentication: false)
+        case .place(let slug): navigate(to: .place(slug), requiresAuthentication: false)
+        }
+    }
+
+    func navigate(to destination: PushNotificationDestination, requiresAuthentication: Bool = true) {
+        pendingNavigation = PushNotificationNavigation(destination: destination, requiresAuthentication: requiresAuthentication)
     }
 
     func finishNavigation(id: UUID) {

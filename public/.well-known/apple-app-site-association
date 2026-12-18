@@ -1,0 +1,245 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "V347D294CZ.com.whoisgoing.app"
+        ],
+        "components": [
+          {
+            "/": "/*/*/?*",
+            "exclude": true,
+            "comment": "Nested editor, friends, and admin pages stay on the website."
+          },
+          {
+            "/": "/event/new",
+            "exclude": true
+          },
+          {
+            "/": "/event/?*"
+          },
+          {
+            "/": "/venue/?*"
+          },
+          {
+            "/": "/organizer/?*"
+          },
+          {
+            "/": "/*/?*",
+            "exclude": true,
+            "comment": "Other nested website routes stay on the web."
+          },
+          {
+            "/": "/",
+            "exclude": true
+          },
+          {
+            "/": "/.*",
+            "exclude": true
+          },
+          {
+            "/": "/.well-known",
+            "exclude": true
+          },
+          {
+            "/": "/.well-known/",
+            "exclude": true
+          },
+          {
+            "/": "/activity",
+            "exclude": true
+          },
+          {
+            "/": "/activity/",
+            "exclude": true
+          },
+          {
+            "/": "/admin",
+            "exclude": true
+          },
+          {
+            "/": "/admin/",
+            "exclude": true
+          },
+          {
+            "/": "/api",
+            "exclude": true
+          },
+          {
+            "/": "/api/",
+            "exclude": true
+          },
+          {
+            "/": "/community-guidelines",
+            "exclude": true
+          },
+          {
+            "/": "/community-guidelines/",
+            "exclude": true
+          },
+          {
+            "/": "/event",
+            "exclude": true
+          },
+          {
+            "/": "/event/",
+            "exclude": true
+          },
+          {
+            "/": "/event-series",
+            "exclude": true
+          },
+          {
+            "/": "/event-series/",
+            "exclude": true
+          },
+          {
+            "/": "/friends",
+            "exclude": true
+          },
+          {
+            "/": "/friends/",
+            "exclude": true
+          },
+          {
+            "/": "/help-feedback",
+            "exclude": true
+          },
+          {
+            "/": "/help-feedback/",
+            "exclude": true
+          },
+          {
+            "/": "/home",
+            "exclude": true
+          },
+          {
+            "/": "/home/",
+            "exclude": true
+          },
+          {
+            "/": "/my-places",
+            "exclude": true
+          },
+          {
+            "/": "/my-places/",
+            "exclude": true
+          },
+          {
+            "/": "/onboarding",
+            "exclude": true
+          },
+          {
+            "/": "/onboarding/",
+            "exclude": true
+          },
+          {
+            "/": "/organizer",
+            "exclude": true
+          },
+          {
+            "/": "/organizer/",
+            "exclude": true
+          },
+          {
+            "/": "/places",
+            "exclude": true
+          },
+          {
+            "/": "/places/",
+            "exclude": true
+          },
+          {
+            "/": "/privacy",
+            "exclude": true
+          },
+          {
+            "/": "/privacy/",
+            "exclude": true
+          },
+          {
+            "/": "/profile",
+            "exclude": true
+          },
+          {
+            "/": "/profile/",
+            "exclude": true
+          },
+          {
+            "/": "/sign-in",
+            "exclude": true
+          },
+          {
+            "/": "/sign-in/",
+            "exclude": true
+          },
+          {
+            "/": "/sign-up",
+            "exclude": true
+          },
+          {
+            "/": "/sign-up/",
+            "exclude": true
+          },
+          {
+            "/": "/sso-callback",
+            "exclude": true
+          },
+          {
+            "/": "/sso-callback/",
+            "exclude": true
+          },
+          {
+            "/": "/support",
+            "exclude": true
+          },
+          {
+            "/": "/support/",
+            "exclude": true
+          },
+          {
+            "/": "/venue",
+            "exclude": true
+          },
+          {
+            "/": "/venue/",
+            "exclude": true
+          },
+          {
+            "/": "/venues",
+            "exclude": true
+          },
+          {
+            "/": "/venues/",
+            "exclude": true
+          },
+          {
+            "/": "/venues-and-organizers",
+            "exclude": true
+          },
+          {
+            "/": "/venues-and-organizers/",
+            "exclude": true
+          },
+          {
+            "/": "/www",
+            "exclude": true
+          },
+          {
+            "/": "/www/",
+            "exclude": true
+          },
+          {
+            "/": "/*.*",
+            "exclude": true,
+            "comment": "Static files are not username profiles."
+          },
+          {
+            "/": "/*",
+            "comment": "Public username profiles."
+          }
+        ]
+      }
+    ]
+  }
+}

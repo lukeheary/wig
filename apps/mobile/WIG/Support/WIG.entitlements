@@ -11,6 +11,8 @@
 	<key>com.apple.developer.associated-domains</key>
 	<array>
 		<string>webcredentials:$(CLERK_FRONTEND_API)</string>
+		<string>applinks:whoisgoing.com</string>
+		<string>applinks:www.whoisgoing.com</string>
 	</array>
 </dict>
 </plist>

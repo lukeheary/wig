@@ -53,6 +53,14 @@ struct WIGApp: App {
                 .environment(\.apiClient, apiClient)
                 .environmentObject(appSession)
                 .environmentObject(pushNotificationManager)
+                .onOpenURL { url in
+                    pushNotificationManager.handleUniversalLink(url)
+                }
+                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                    if let url = activity.webpageURL {
+                        pushNotificationManager.handleUniversalLink(url)
+                    }
+                }
         }
     }
 }

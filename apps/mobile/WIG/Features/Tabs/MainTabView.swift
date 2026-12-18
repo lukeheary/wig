@@ -25,6 +25,7 @@ struct MainTabView: View {
     @State private var profileAddPhotoTrigger = 0
     @State private var profileNotificationNavigationID = UUID()
     @State private var notificationNavigationError: String?
+    @State private var linkedDetail: LinkedDetail?
     @State private var pendingFriendRequestCount = 0
     @State private var pendingPartnerRequestCount = 0
     @State private var isEventCreationSheetPresented = false
@@ -58,20 +59,20 @@ struct MainTabView: View {
         .task(id: notificationNavigationTaskID) {
             guard scenePhase == .active, clerk.isLoaded,
                   let request = pushNotificationManager.pendingNavigation else { return }
-            guard isAuthenticated else {
+            if request.requiresAuthentication && !isAuthenticated {
                 isGuestWelcomePresented = false
                 isAuthPagePresented = true
                 return
             }
             await openNotification(request)
         }
-        .appAlert("Couldn't Open Notification", isPresented: Binding(
+        .appAlert("Couldn't Open Page", isPresented: Binding(
             get: { notificationNavigationError != nil },
             set: { if !$0 { notificationNavigationError = nil } }
         )) {
             Button("Try Again") {
-                if let destination = pushNotificationManager.pendingNavigation?.destination {
-                    pushNotificationManager.navigate(to: destination)
+                if let request = pushNotificationManager.pendingNavigation {
+                    pushNotificationManager.navigate(to: request.destination, requiresAuthentication: request.requiresAuthentication)
                 }
             }
             Button("Cancel", role: .cancel) {
@@ -122,9 +123,36 @@ struct MainTabView: View {
                     .accessibilityHidden(true)
             }
         }
-        .fullScreenCover(item: $appSession.presentedEventDetail) { presentation in
-            eventDetailOverlay(for: presentation)
+        .fullScreenCover(item: detailPresentation) { presentation in
+            switch presentation {
+            case .event(let event):
+                eventDetailOverlay(for: event)
+            case .link(.profile(let userID)):
+                NavigationStack {
+                    UserProfileView(userID: userID)
+                }
+            case .link(.place(let place)):
+                NavigationStack {
+                    PlaceDetailView(place: place)
+                }
+            }
         }
+    }
+
+    // One presentation host lets a shared link replace a detail screen already on screen.
+    private var detailPresentation: Binding<MainDetailPresentation?> {
+        Binding(
+            get: {
+                if let event = appSession.presentedEventDetail { return .event(event) }
+                return linkedDetail.map { .link($0) }
+            },
+            set: { value in
+                if value == nil {
+                    appSession.presentedEventDetail = nil
+                    linkedDetail = nil
+                }
+            }
+        )
     }
 
     @ViewBuilder
@@ -467,14 +495,46 @@ struct MainTabView: View {
             do {
                 let event = try await apiClient.send(APIClient.mobileEventDetail(eventPublicID: identifier))
                 guard !Task.isCancelled, pushNotificationManager.pendingNavigation?.id == request.id else { return }
+                linkedDetail = nil
                 appSession.presentEventDetail(event)
             } catch {
                 guard !Task.isCancelled, pushNotificationManager.pendingNavigation?.id == request.id else { return }
                 notificationNavigationError = "The event couldn't be loaded. Please try again."
                 return
             }
+        case .profile(let username):
+            do {
+                let response = try await apiClient.send(APIClient.mobileProfileLink(username: username))
+                guard !Task.isCancelled, pushNotificationManager.pendingNavigation?.id == request.id else { return }
+                appSession.presentedEventDetail = nil
+                linkedDetail = .profile(response.userID)
+            } catch {
+                guard !Task.isCancelled, pushNotificationManager.pendingNavigation?.id == request.id else { return }
+                notificationNavigationError = "This profile isn't available. Please try again."
+                return
+            }
+        case .place(let slug):
+            do {
+                let detail = try await apiClient.send(APIClient.mobilePlaceDetail(slug: slug))
+                guard !Task.isCancelled, pushNotificationManager.pendingNavigation?.id == request.id else { return }
+                PlaceDetailViewModel.seedCache(with: detail)
+                let place = PlaceListItem(
+                    id: detail.id, type: detail.type, slug: detail.slug, name: detail.name,
+                    logoImageURL: detail.logoImageURL, address: detail.address,
+                    city: detail.city, state: detail.state, website: detail.website,
+                    instagram: detail.instagram, upcomingEventCount: detail.events.count,
+                    updatedAt: detail.updatedAt
+                )
+                appSession.presentedEventDetail = nil
+                linkedDetail = .place(place)
+            } catch {
+                guard !Task.isCancelled, pushNotificationManager.pendingNavigation?.id == request.id else { return }
+                notificationNavigationError = "This place isn't available. Please try again."
+                return
+            }
         case .profileRequests:
             appSession.presentedEventDetail = nil
+            linkedDetail = nil
             profileNotificationNavigationID = UUID()
             appSession.profileRequestsNavigationID = UUID()
             selectedTab = .profile
@@ -960,6 +1020,30 @@ private struct GuestWelcomeView: View {
         )
         .ignoresSafeArea()
         .allowsHitTesting(false)
+    }
+}
+
+private enum LinkedDetail: Identifiable {
+    case profile(String)
+    case place(PlaceListItem)
+
+    var id: String {
+        switch self {
+        case .profile(let userID): "profile:\(userID)"
+        case .place(let place): "place:\(place.listRowID)"
+        }
+    }
+}
+
+private enum MainDetailPresentation: Identifiable {
+    case event(EventDetailPresentation)
+    case link(LinkedDetail)
+
+    var id: String {
+        switch self {
+        case .event(let event): "event:\(event.id)"
+        case .link(let link): link.id
+        }
     }
 }
 

@@ -530,6 +530,14 @@ struct APIClient: Sendable {
         )
     }
 
+    static func mobileProfileLink(username: String) -> Endpoint<MobileProfileLinkResponse> {
+        Endpoint(
+            path: "/api/mobile/profile-links/\(username)",
+            requiresAuthentication: false,
+            includesAuthenticationIfAvailable: true
+        )
+    }
+
     static func mobileBlockedUsers() -> Endpoint<MobileBlockedUsersResponse> {
         Endpoint(path: "/api/mobile/blocks")
     }

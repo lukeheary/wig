@@ -46,6 +46,10 @@ struct FriendsFeedResponse: Decodable, Sendable {
     }
 }
 
+struct MobileProfileLinkResponse: Decodable, Sendable {
+    let userID: String
+}
+
 struct UserProfileResponse: Decodable, Sendable {
     let profile: FriendUserSummary?
     let friendCount: Int

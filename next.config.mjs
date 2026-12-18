@@ -45,6 +45,15 @@ const developmentStorageImagePatterns = process.env.NODE_ENV === "development"
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  async headers() {
+    return [{
+      source: "/.well-known/apple-app-site-association",
+      headers: [
+        { key: "Content-Type", value: "application/json" },
+        { key: "Cache-Control", value: "public, max-age=3600" },
+      ],
+    }];
+  },
   async redirects() {
     return [
       {
