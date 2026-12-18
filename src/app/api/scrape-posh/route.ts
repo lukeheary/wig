@@ -1446,19 +1446,13 @@ export async function scrapePosh(
         error instanceof Error ? error.message : "Failed to scrape group API";
     }
 
-    if (groupEvents.length > 0) {
+    // A successful group response can legitimately have no upcoming events.
+    // Only fall back to scraping HTML when the group API actually failed.
+    if (groupApiError === null) {
       events.push(...groupEvents);
       if (!organizerFromGroup && groupOrganizer) {
         organizerFromGroup = groupOrganizer;
       }
-      continue;
-    }
-
-    if (usedPrefetchedData) {
-      errors.push({
-        url: groupUrl,
-        error: "Browser-fetched Posh group data contained no upcoming events",
-      });
       continue;
     }
 
@@ -1572,7 +1566,7 @@ export async function POST(request: NextRequest) {
 
     const result = await scrapePosh(urls, validPrefetchedGroups);
 
-    if (result.events.length === 0) {
+    if (result.events.length === 0 && result.errors?.length) {
       console.error("[posh-scraper] Failed to scrape any events", {
         urls,
         details: result.errors,
