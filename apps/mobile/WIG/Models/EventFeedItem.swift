@@ -224,6 +224,11 @@ struct EventFeedItem: Codable, Identifiable, Hashable, Sendable {
             return nil
         }
 
+        let normalizedHost = host.lowercased()
+        if normalizedHost == "ra.co" || normalizedHost.hasSuffix(".ra.co") {
+            return "Resident Advisor"
+        }
+
         if host.contains("ticketmaster") {
             return "Ticketmaster"
         }

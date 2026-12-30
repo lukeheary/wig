@@ -605,7 +605,9 @@ export default function EventPage() {
   // Check if user can edit this event
   const canEdit =
     isAdmin || (currentUser && event.createdByUserId === currentUser.id);
-  const ticketVendor = event.source
+  const ticketVendor = event.source?.toLowerCase() === "ra"
+    ? "Resident Advisor"
+    : event.source
     ? event.source
         .split(/[-_\s]+/)
         .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
