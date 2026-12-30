@@ -276,16 +276,16 @@ struct EventFeedItem: Codable, Identifiable, Hashable, Sendable {
 
     var hasEnded: Bool {
         if let endAt {
-            return Date() >= endAt
+            return PreviewClock.now >= endAt
         }
 
         let calendar = EventFeedItem.calendar(timeZone: displayTimeZone)
-        return calendar.startOfDay(for: startAt) < calendar.startOfDay(for: Date())
+        return calendar.startOfDay(for: startAt) < calendar.startOfDay(for: PreviewClock.now)
     }
 
     var relativeStartDayText: String {
         let calendar = EventFeedItem.calendar(timeZone: displayTimeZone)
-        let startOfToday = calendar.startOfDay(for: Date())
+        let startOfToday = calendar.startOfDay(for: PreviewClock.now)
         let startOfEventDay = calendar.startOfDay(for: startAt)
         let dayOffset = calendar.dateComponents([.day], from: startOfToday, to: startOfEventDay).day ?? 0
         let currentWeekStart = calendar.dateInterval(of: .weekOfYear, for: startOfToday)?.start ?? startOfToday
@@ -659,7 +659,7 @@ enum EventFeedDisplayWindow {
     static func partition(
         upcoming: [EventFeedItem],
         past: [EventFeedItem],
-        now: Date = .now
+        now: Date = PreviewClock.now
     ) -> (upcoming: [EventFeedItem], past: [EventFeedItem]) {
         var seenIDs = Set<UUID>()
         let allEvents = (upcoming + past).filter { event in
@@ -673,7 +673,7 @@ enum EventFeedDisplayWindow {
         )
     }
 
-    static func isLastNight(_ event: EventFeedItem, now: Date = .now) -> Bool {
+    static func isLastNight(_ event: EventFeedItem, now: Date = PreviewClock.now) -> Bool {
         let localCalendar = calendar
         guard localCalendar.component(.hour, from: now) < earlyMorningCutoffHour else {
             return false

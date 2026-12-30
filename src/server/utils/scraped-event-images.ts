@@ -8,6 +8,7 @@ export const SCRAPER_SOURCES = [
   "posh",
   "ticketmaster",
   "eventbrite",
+  "ra",
 ] as const;
 export type ScraperSource = (typeof SCRAPER_SOURCES)[number];
 

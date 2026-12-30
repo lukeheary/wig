@@ -65,6 +65,8 @@ Clerk and backend values from `Config/Local.xcconfig` baked into the app, so
 launching from the phone's home screen uses the same environment as Xcode.
 For a physical iPhone, API_BASE_URL must use your Mac's reachable LAN address or
 a development tunnel rather than localhost.
+Debug simulator builds override this with `http://localhost:3001` in
+`Config/Debug.xcconfig`, so Wi-Fi address changes do not break their connection.
 
 The OAuth callback scheme follows the bundle identifier automatically:
 `com.whoisgoing.app.dev://callback` for development. Native Apple sign-in,
@@ -120,12 +122,26 @@ change production. Existing clients see the setting when they refresh data.
 Screenshot data is disabled by default. Set `ENABLE_SCREENSHOT_DATA = true` in
 `src/server/dev/screenshot-friends.ts` to add ten
 fictional friends, event RSVPs, and recent friend activity to API responses.
+The flag also freezes the display date at October 19, 2026 (9:41 PM in Boston),
+restoring the October 19–25 week, Tonight, and historical What's New artwork.
+What's New defaults to All Places and stages Bonobo, Mochakk, and Blue Man Group
+in the reference order, with response-only activity timestamps. Stored event
+dates, artwork, and database records are unchanged.
+Debug iOS builds read `/api/mobile/preview-config` before displaying Home, so the
+same backend flag controls the app's display clock. Relaunch after changing it.
+Authentication and cache expiry continue using real time. Release builds ignore
+the preview clock, and the endpoint returns no override outside development.
 Events include friends who can't go, larger groups going to some events, and
 declined RSVP activity with reasons.
+Attendance stays sparse, with groups targeting three to six friends when an
+event has attendees. A shared catalog allocation gives each friend at most one
+Going event per Boston night (6 AM boundary), consistently across feed, detail,
+activity, and profile responses. Groups shrink when that night's ten friends
+are already booked; the schedule is generated without database writes.
 Your profile also gets 18 future plans (12 Going and 6 Interested), spread over
 the next three months, plus past plans grouped across the last few weeks (up to four Attended and
 two Interested per week).
-Past plans use real historical events and dates. Their avatars use the app's regular initials fallback and identity-based color palette. The fixtures use real, currently
+Past plans use real historical events and dates. Each of the ten fictional friends has an assigned profile photo in `public/dev/screenshot-friends/`, used consistently in friend lists, RSVPs, activity, and profile previews. Photos follow the `PEOPLE` order in `screenshot-friends.ts` and the supplied attachment order; Olivia uses the replacement `olivia-nguyen-v2.png` to avoid duplicating Charlotte’s photo. The fixtures use real, currently
 visible dev events and do not write users, friendships, or RSVPs to the database.
 They never send notifications. Friend profile previews work in this mode too.
 

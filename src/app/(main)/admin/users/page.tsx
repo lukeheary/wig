@@ -107,6 +107,7 @@ const sourceTitles = {
   ticketmaster: "Ticketmaster",
   eventbrite: "Eventbrite",
   posh: "Posh",
+  ra: "Resident Advisor",
   dice: "Dice",
 };
 

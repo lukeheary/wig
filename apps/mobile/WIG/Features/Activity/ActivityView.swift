@@ -237,7 +237,7 @@ struct ActivityView: View {
 
     private func recencyLabel(for date: Date) -> String {
         let calendar = Calendar.current
-        let startOfToday = calendar.startOfDay(for: .now)
+        let startOfToday = calendar.startOfDay(for: PreviewClock.now)
         let startOfDate = calendar.startOfDay(for: date)
         let daysAgo = max(calendar.dateComponents([.day], from: startOfDate, to: startOfToday).day ?? 0, 0)
 
@@ -819,7 +819,7 @@ private struct ActivityRowView: View {
 
                     Text(
                         Self.relativeFormatter
-                            .localizedString(for: activity.timestamp, relativeTo: .now)
+                            .localizedString(for: activity.timestamp, relativeTo: PreviewClock.now)
                             .capitalizingRelativeAgo()
                     )
                     .font(.system(size: 11, weight: .medium))
@@ -859,7 +859,7 @@ private struct ActivityRowView: View {
 
             Text(
                 Self.relativeFormatter
-                    .localizedString(for: activity.timestamp, relativeTo: .now)
+                    .localizedString(for: activity.timestamp, relativeTo: PreviewClock.now)
                     .capitalizingRelativeAgo()
             )
             .font(.system(size: 11, weight: .medium))
@@ -879,7 +879,7 @@ private struct ActivityRowView: View {
 
                 Text(
                     Self.relativeFormatter
-                        .localizedString(for: activity.timestamp, relativeTo: .now)
+                        .localizedString(for: activity.timestamp, relativeTo: PreviewClock.now)
                         .capitalizingRelativeAgo()
                 )
                 .font(.system(size: 11, weight: .medium))
@@ -976,7 +976,7 @@ struct InlineLinkedActivityText: UIViewRepresentable {
     func updateUIView(_ textView: UITextView, context: Context) {
         let coordinator = context.coordinator
         coordinator.parent = self
-        let url = activity.event?.coverImageURL
+        let url = activity.event?.eventFeedItem.displayImageURL
 
         if coordinator.imageURL != url {
             coordinator.task?.cancel()

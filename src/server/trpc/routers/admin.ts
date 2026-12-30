@@ -37,6 +37,7 @@ const scraperTypeSchema = z.enum([
   "posh",
   "ticketmaster",
   "eventbrite",
+  "ra",
 ]);
 const placeScraperInputSchema = z.object({
   id: z.string().uuid().optional(),

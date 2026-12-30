@@ -59,14 +59,14 @@ private final class LatestFromFollowsViewModel: ObservableObject {
 
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .autoupdatingCurrent
-        guard let rangeEnd = calendar.date(byAdding: .day, value: 31, to: .now) else {
+        guard let rangeEnd = calendar.date(byAdding: .day, value: 31, to: PreviewClock.now) else {
             return nil
         }
 
         do {
             let task = Task {
                 try await apiClient.send(APIClient.mobileEventsPreview(
-                    startDate: .now,
+                    startDate: PreviewClock.now,
                     endDate: rangeEnd,
                     limit: 500,
                     scope: .updates
@@ -228,7 +228,7 @@ struct HomeView: View {
     @StateObject private var searchViewModel = HomeSearchDirectoryViewModel()
     @StateObject private var homeEventSearchViewModel = HomeSearchDirectoryViewModel()
     @StateObject private var activationViewModel = HomeActivationViewModel()
-    @State private var selectedWeekStart = Self.startOfWeek(for: .now)
+    @State private var selectedWeekStart = Self.startOfWeek(for: PreviewClock.now)
     @State private var isSearchPresented = false
     @State private var searchText = ""
     @State private var homeEventSearchText = ""
@@ -401,10 +401,10 @@ struct HomeView: View {
                     }
 
                     let oldTimeZone = oldIdentifier.flatMap(TimeZone.init(identifier:)) ?? .autoupdatingCurrent
-                    let oldCurrentWeekStart = logicalStartOfWeek(for: .now, timeZone: oldTimeZone)
+                    let oldCurrentWeekStart = logicalStartOfWeek(for: PreviewClock.now, timeZone: oldTimeZone)
 
                     if selectedWeekStart == oldCurrentWeekStart {
-                        selectedWeekStart = logicalStartOfWeek(for: .now, timeZone: newTimeZone)
+                        selectedWeekStart = logicalStartOfWeek(for: PreviewClock.now, timeZone: newTimeZone)
                     }
                 }
                 .onChange(of: scenePhase) { _, phase in
@@ -841,15 +841,20 @@ struct HomeView: View {
                             )
 
                         case .event(let event):
-                            EventDetailNavigationLink(
+                            RecentSearchEventRow(
                                 event: event,
-                                preloadsRSVP: true,
-                                onOpen: { rememberSearchDestination(.event($0)) }
-                            ) {
-                                SearchEventRow(event: event)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .contentShape(Rectangle())
-                            }
+                                onOpen: { rememberSearchDestination(.event($0)) },
+                                onRefresh: { refreshed in
+                                    let destinations = recentSearchDestinations.map { destination in
+                                        destination.id == "event:\(refreshed.id.uuidString)"
+                                            ? RecentSearchDestination.event(refreshed) : destination
+                                    }
+                                    if let data = try? JSONEncoder().encode(destinations),
+                                       let encoded = String(data: data, encoding: .utf8) {
+                                        recentSearchDestinationsData = encoded
+                                    }
+                                }
+                            )
                         }
                     }
                 }
@@ -1387,7 +1392,7 @@ struct HomeView: View {
             return false
         }
 
-        return endAt <= .now
+        return endAt <= PreviewClock.now
     }
 
     private var homeEventSearchQuery: String {
@@ -1404,7 +1409,7 @@ struct HomeView: View {
         }
 
         let localMatches = currentEvents
-            .filter { $0.startAt >= .now && $0.matchesSearch(homeEventSearchQuery) }
+            .filter { $0.startAt >= PreviewClock.now && $0.matchesSearch(homeEventSearchQuery) }
             .sorted(by: { $0.startAt < $1.startAt })
 
         var seenEventIDs = Set<UUID>()
@@ -1604,7 +1609,8 @@ struct HomeView: View {
     }
 
     private var effectiveWhatsNewFilter: HomeWhatsNewFilter {
-        selectedWhatsNewFilter ?? (hasFollowedPlaces ? .following : .allPlaces)
+        selectedWhatsNewFilter ?? (PreviewClock.screenshotDate != nil ? .allPlaces :
+            (hasFollowedPlaces ? .following : .allPlaces))
     }
 
     private var latestFromPlacesSourceEvents: [EventFeedItem] {
@@ -1625,7 +1631,7 @@ struct HomeView: View {
     }
 
     private var allWhatsNewUpdates: [FollowedEventUpdate] {
-        let cutoff = Date.now.addingTimeInterval(-14 * 24 * 60 * 60)
+        let cutoff = PreviewClock.now.addingTimeInterval(-14 * 24 * 60 * 60)
         var seenEventIDs = Set<UUID>()
         let sourceEvents = latestFromPlacesSourceEvents
             .filter { seenEventIDs.insert($0.id).inserted }
@@ -1832,7 +1838,8 @@ struct HomeView: View {
             using: apiClient,
             forceRefresh: forceRefresh || refreshOnForeground
         )
-        if let response = viewModel.response(for: weekStart), response.latestFromPlaces == nil {
+        if let response = viewModel.response(for: weekStart),
+           response.latestFromPlaces == nil || response.latestFromPlacesPending == true {
             if let updates = await latestFromFollowsViewModel.load(
                 using: apiClient,
                 cacheIdentity: eventFeedCacheIdentity,
@@ -2058,7 +2065,7 @@ struct HomeView: View {
     }
 
     private func sectionTitle(for day: Date) -> String {
-        let now = Date()
+        let now = PreviewClock.now
         let startOfToday = logicalFeedToday
         let startOfDay = Self.weekCalendar.startOfDay(for: day)
         let feedHour = feedCalendar.component(.hour, from: now)
@@ -2130,11 +2137,11 @@ struct HomeView: View {
     }
 
     private var logicalFeedToday: Date {
-        Self.logicalDay(for: .now, timeZone: feedTimeZone)
+        Self.logicalDay(for: PreviewClock.now, timeZone: feedTimeZone)
     }
 
     private var currentFeedWeekStart: Date {
-        logicalStartOfWeek(for: .now, timeZone: feedTimeZone)
+        logicalStartOfWeek(for: PreviewClock.now, timeZone: feedTimeZone)
     }
 
     private var logicalDisplayRangeStartDate: Date {
@@ -2142,7 +2149,7 @@ struct HomeView: View {
             return selectedWeekStart
         }
 
-        let feedHour = feedCalendar.component(.hour, from: .now)
+        let feedHour = feedCalendar.component(.hour, from: PreviewClock.now)
         if feedHour < 6,
            let yesterday = Self.weekCalendar.date(byAdding: .day, value: -1, to: logicalFeedToday)
         {
@@ -3335,7 +3342,7 @@ private struct HomeRecentActivityRow: View {
 
                     Text(
                         Self.relativeFormatter
-                            .localizedString(for: activity.timestamp, relativeTo: .now)
+                            .localizedString(for: activity.timestamp, relativeTo: PreviewClock.now)
                             .capitalizingRelativeAgo()
                     )
                     .font(.system(size: 11, weight: .medium))
@@ -3376,7 +3383,7 @@ private struct HomeRecentActivityRow: View {
 
                 Text(
                     Self.relativeFormatter
-                        .localizedString(for: activity.timestamp, relativeTo: .now)
+                        .localizedString(for: activity.timestamp, relativeTo: PreviewClock.now)
                         .capitalizingRelativeAgo()
                 )
                 .font(.system(size: 11, weight: .medium))
@@ -3452,6 +3459,41 @@ private struct SearchUserRow: View {
     }
 }
 
+private struct RecentSearchEventRow: View {
+    let event: EventFeedItem
+    let onOpen: (EventFeedItem) -> Void
+    let onRefresh: (EventFeedItem) -> Void
+
+    @Environment(\.apiClient) private var apiClient
+    @State private var refreshedEvent: EventFeedItem?
+
+    private var displayedEvent: EventFeedItem { refreshedEvent ?? event }
+
+    var body: some View {
+        EventDetailNavigationLink(
+            event: displayedEvent,
+            preloadsRSVP: true,
+            onOpen: onOpen
+        ) {
+            SearchEventRow(event: displayedEvent)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .task(id: event.id) {
+            do {
+                let refreshed = try await apiClient.send(
+                    APIClient.mobileEventDetail(eventPublicID: event.publicID)
+                )
+                guard !Task.isCancelled else { return }
+                refreshedEvent = refreshed
+                onRefresh(refreshed)
+            } catch {
+                // Keep the saved event available if refreshing fails.
+            }
+        }
+    }
+}
+
 private struct SearchEventRow: View {
     let event: EventFeedItem
 
@@ -3460,7 +3502,7 @@ private struct SearchEventRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            RemoteImageView(url: event.posterImageURL) { image in
+            RemoteImageView(url: event.displayImageURL) { image in
                 image
                     .resizable()
                     .scaledToFill()
@@ -3478,7 +3520,7 @@ private struct SearchEventRow: View {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .strokeBorder(.white.opacity(0.14), lineWidth: 1)
             }
-            .overlay(alignment: .topTrailing) {
+            .overlay(alignment: .bottomLeading) {
                 EventSocialOverlayView(
                     attendees: goingAttendees,
                     size: .recentSearchRow

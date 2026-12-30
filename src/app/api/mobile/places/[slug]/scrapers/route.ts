@@ -11,6 +11,7 @@ const scraperTypeSchema = z.enum([
   "posh",
   "ticketmaster",
   "eventbrite",
+  "ra",
 ]);
 
 const replaceScrapersSchema = z.object({

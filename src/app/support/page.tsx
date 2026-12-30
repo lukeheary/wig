@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
-import { WigLogo } from "@/components/ui/wig-logo";
+import { PublicInfoPage } from "@/components/public/public-info-page";
 
 export const metadata: Metadata = {
   title: "Support | Who Is Going",
@@ -10,21 +10,14 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: "dark",
-  themeColor: "#1B1B1D",
+  themeColor: "#000000",
 };
 
 export default function SupportPage() {
   return (
-    <div className="min-h-screen bg-background text-muted-foreground">
-      <header className="border-b border-border/70 bg-card">
-        <div className="container mx-auto flex h-16 items-center justify-between px-4">
-          <WigLogo />
-          <Link href="/" className="text-sm font-medium hover:text-foreground">
-            Back to Who Is Going
-          </Link>
-        </div>
-      </header>
-      <main className="mx-auto max-w-3xl space-y-10 px-5 py-12 text-base leading-7 sm:px-8 sm:py-16">
+    <PublicInfoPage currentPath="/support">
+      <div className="space-y-10">
+
         <header className="space-y-4 border-b border-border/70 pb-8">
           <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">Who Is Going</p>
           <h1 className="font-space-grotesk text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">How can we help?</h1>
@@ -48,7 +41,7 @@ export default function SupportPage() {
             <Link href="/community-guidelines" className="text-primary underline underline-offset-4">Community Guidelines</Link>
           </div>
         </section>
-      </main>
-    </div>
+      </div>
+    </PublicInfoPage>
   );
 }

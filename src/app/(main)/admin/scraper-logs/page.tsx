@@ -29,7 +29,7 @@ interface ScraperLog {
   scraperId: string | null;
   placeId: string | null;
   placeName: string;
-  scraper: "dice" | "posh" | "ticketmaster" | "eventbrite";
+  scraper: "dice" | "posh" | "ticketmaster" | "eventbrite" | "ra";
   status: ScraperLogStatus;
   eventsFound: number;
   eventsAdded: number;
@@ -43,6 +43,7 @@ const scraperLabels: Record<string, string> = {
   dice: "Dice.fm",
   eventbrite: "Eventbrite",
   posh: "Posh",
+  ra: "Resident Advisor",
   ticketmaster: "Ticketmaster",
 };
 

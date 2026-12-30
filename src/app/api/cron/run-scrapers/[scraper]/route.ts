@@ -65,7 +65,7 @@ async function runScraper(
   scraperRow: {
     id: string;
     placeId: string;
-    scraper: "dice" | "posh" | "ticketmaster" | "eventbrite";
+    scraper: "dice" | "posh" | "ticketmaster" | "eventbrite" | "ra";
     searchString: string;
     classificationName: string | null;
     place: {

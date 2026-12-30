@@ -186,6 +186,7 @@ export const scraperTypeEnum = pgEnum("scraper_type", [
   "posh",
   "ticketmaster",
   "eventbrite",
+  "ra",
 ]);
 
 // ============================================================================

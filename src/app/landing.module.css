@@ -1,0 +1,360 @@
+.landing {
+  min-height: 100svh;
+  background: #000;
+  color: hsl(var(--foreground));
+}
+.landing a:focus-visible,
+.landing button:focus-visible,
+.landing [tabindex]:focus-visible {
+  outline: 2px solid #8fd2ff !important;
+  outline-offset: 5px;
+}
+.container {
+  width: 100%;
+  max-width: 1184px;
+  margin-inline: auto;
+  padding-inline: 32px;
+}
+.header {
+  border-bottom: 1px solid #ffffff0d;
+}
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 88px;
+}
+.authLinks {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  font-size: 14px;
+}
+.authLinks > a:first-child {
+  color: #b7b7bf;
+}
+.authLinks > a:first-child:hover {
+  color: white;
+}
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 40px;
+  padding-block: 48px;
+  min-height: calc(100svh - 170px);
+}
+.heroCopy {
+  min-width: 0;
+}
+.hero h1 {
+  font-size: clamp(38px, 4.2vw, 58px);
+  line-height: 1.06;
+  letter-spacing: -0.045em;
+  font-weight: 650;
+}
+.heroActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.appStoreLink {
+  display: inline-flex;
+  border-radius: 8px;
+}
+.appStoreLink img {
+  display: block;
+  height: 44px;
+  width: auto;
+}
+.hero p {
+  max-width: 430px;
+  margin-block: 22px 26px;
+  font-size: 17px;
+  line-height: 1.6;
+  color: #a1a1aa;
+}
+.events h2 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.eventsHeading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.eventsHeading > a {
+  font-size: 13px;
+  color: #a1a1aa;
+}
+.eventsHeading > a:hover {
+  color: white;
+}
+.eventGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+.eventSkeleton {
+  min-height: 350px;
+  border-radius: 18px;
+  background: #18181c;
+}
+.eventMessage {
+  padding-block: 50px;
+  color: #a1a1aa;
+  font-size: 14px;
+}
+.eventMessage button {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: white;
+}
+.appGallery {
+  min-width: 0;
+}
+.galleryControls,
+.screenshotTrack {
+  display: none;
+}
+.desktopShowcase {
+  max-width: 540px;
+  margin-inline: auto;
+}
+.phoneStack {
+  position: relative;
+  height: 600px;
+  isolation: isolate;
+}
+.phoneStack img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.stackPhone {
+  position: absolute;
+  width: 250px;
+  left: 50%;
+  top: 32px;
+  transform-origin: center 75%;
+  transition:
+    transform 0.6s ease,
+    opacity 0.6s ease,
+    filter 0.6s ease;
+}
+.stackPhone[data-position="front"] {
+  transform: translateX(-50%);
+  z-index: 3;
+  opacity: 1;
+  filter: drop-shadow(0 16px 18px #000b);
+}
+.stackPhone[data-position="left"] {
+  transform: translateX(calc(-50% - 80px)) translateY(12px) rotate(-8deg)
+    scale(0.88);
+  z-index: 1;
+  opacity: 1;
+  filter: brightness(0.72);
+}
+.stackPhone[data-position="right"] {
+  transform: translateX(calc(-50% + 80px)) translateY(12px) rotate(8deg)
+    scale(0.88);
+  z-index: 2;
+  opacity: 1;
+  filter: brightness(0.72);
+}
+.stackPhone[data-position="hidden"] {
+  transform: translateX(-50%) translateY(12px) scale(0.8);
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+.stackSelect {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border-radius: 36px;
+}
+.stackControls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.stackControls > span {
+  color: #71717a;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.appScreen {
+  margin: 0;
+  min-width: 0;
+  text-align: center;
+  scroll-snap-align: start;
+}
+.appScreen img {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+  margin-inline: auto;
+}
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding-block: 28px;
+  color: #71717a;
+  font-size: 12px;
+}
+.footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+.footer a:hover {
+  color: white;
+}
+.skipLink {
+  position: fixed;
+  top: -100px;
+  left: 20px;
+  z-index: 50;
+  padding: 12px;
+  background: white;
+  color: black;
+}
+.skipLink:focus {
+  top: 20px;
+}
+@media (max-width: 900px) {
+  .eventGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 48px;
+  }
+  .heroCopy {
+    max-width: 580px;
+  }
+  .hero h1 {
+    font-size: clamp(42px, 6vw, 58px);
+  }
+  .appGallery {
+    width: 100%;
+  }
+  .desktopShowcase {
+    width: 500px;
+    max-width: 100%;
+  }
+}
+@media (max-width: 600px) {
+  .container {
+    padding-inline: 20px;
+  }
+  .nav {
+    min-height: 76px;
+  }
+  .authLinks {
+    gap: 22px;
+    font-size: 13px;
+  }
+  .hero {
+    display: block;
+    padding: 48px 0 24px;
+    min-height: 0;
+  }
+  .heroCopy {
+    padding-inline: 20px;
+    text-align: center;
+  }
+  .heroActions {
+    justify-content: center;
+  }
+  .hero h1 {
+    font-size: clamp(34px, 9.5vw, 48px);
+  }
+  .desktopShowcase {
+    display: none;
+  }
+  .hero p {
+    font-size: 16px;
+    max-width: 330px;
+    margin-inline: auto;
+  }
+  .events h2 {
+    font-size: 18px;
+  }
+  .eventsHeading > a {
+    font-size: 12px;
+  }
+  .eventGrid {
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .eventSkeleton {
+    min-height: 284px;
+  }
+  .appGallery {
+    margin-top: 36px;
+    padding: 0 0 24px;
+  }
+  .galleryControls {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    padding-inline: 20px;
+    margin-top: 16px;
+  }
+  .screenshotTrack {
+    position: relative;
+    display: grid;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 100%;
+    gap: 24px;
+    padding: 8px 20px 24px;
+    scroll-padding-inline: 20px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    scrollbar-color: #39393f transparent;
+  }
+  .appScreen img {
+    max-width: 280px;
+  }
+  .footer {
+    gap: 12px;
+    padding-block: 24px;
+    font-size: clamp(10px, 2.8vw, 12px);
+    white-space: nowrap;
+  }
+  .footer nav {
+    flex-wrap: nowrap;
+    gap: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stackPhone {
+    transition: none;
+  }
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+  .stackPhone[data-position="left"] {
+    transform: translateX(calc(-50% - 60px)) translateY(12px) rotate(-8deg)
+      scale(0.76);
+  }
+  .stackPhone[data-position="right"] {
+    transform: translateX(calc(-50% + 60px)) translateY(12px) rotate(8deg)
+      scale(0.76);
+  }
+}

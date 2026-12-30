@@ -240,7 +240,7 @@ struct ProfileView: View {
                     AdminSettingsView()
                 }
                 .navigationDestination(isPresented: $isEditProfilePresented) {
-                    MobileEditProfileView {
+                    MobileEditProfileView(avatarEditor: AnyView(profileAvatarEditor)) {
                         ProfileViewModel.invalidateCache()
                         UserProfileViewModel.invalidateAllCaches()
                         NotificationCenter.default.post(name: .appDataDidChange, object: nil)
@@ -271,9 +271,37 @@ struct ProfileView: View {
         }
     }
 
+    private var currentProfile: FriendUserSummary? {
+        if case .loaded(let response) = viewModel.state {
+            return response.profile
+        }
+        return nil
+    }
+
+    private var profileAvatarEditor: some View {
+        ProfileHeader(
+            profile: currentProfile,
+            isUploadingAvatar: viewModel.isUploadingAvatar,
+            isAvatarMenuPresented: $isAvatarSourceDialogPresented,
+            showsIdentity: false,
+            onChooseAvatarPhoto: {
+                isAvatarSourceDialogPresented = false
+                isAvatarPhotoPickerPresented = true
+            },
+            onTakeAvatarPhoto: {
+                isAvatarSourceDialogPresented = false
+                isAvatarCameraPresented = true
+            }
+        ) {
+            EmptyView()
+        }
+        .frame(width: 104, height: 104)
+    }
+
     private func presentActivationPhotoPickerIfNeeded() {
         guard addPhotoTrigger > handledAddPhotoTrigger else { return }
         handledAddPhotoTrigger = addPhotoTrigger
+        isEditProfilePresented = true
         isAvatarSourceDialogPresented = true
     }
 
@@ -306,15 +334,7 @@ struct ProfileView: View {
                         ProfileHeader(
                             profile: response.profile,
                             isUploadingAvatar: viewModel.isUploadingAvatar,
-                            isAvatarMenuPresented: $isAvatarSourceDialogPresented,
-                            onChooseAvatarPhoto: {
-                                isAvatarSourceDialogPresented = false
-                                isAvatarPhotoPickerPresented = true
-                            },
-                            onTakeAvatarPhoto: {
-                                isAvatarSourceDialogPresented = false
-                                isAvatarCameraPresented = true
-                            }
+                            isAvatarMenuPresented: nil
                         ) {
                             RelationshipSummaryRow(
                                 response: response,
@@ -1134,7 +1154,7 @@ private struct ManagePromotingView: View {
     private var promotionWeekGroups: [PromotionWeekGroup] {
         var calendar = Calendar(identifier: .gregorian)
         calendar.firstWeekday = 2
-        let now = Date()
+        let now = PreviewClock.now
         let currentWeekStart = calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? now
         let sortedEvents = events.sorted { $0.startAt < $1.startAt }
 
@@ -1475,6 +1495,7 @@ private struct MobileBlockedUsersView: View {
 }
 
 private struct MobileEditProfileView: View {
+    let avatarEditor: AnyView
     let onComplete: () -> Void
 
     @Environment(\.apiClient) private var apiClient
@@ -1507,6 +1528,7 @@ private struct MobileEditProfileView: View {
                 MobileOnboardingView(
                     initialState: profile,
                     mode: .editing,
+                    avatarEditor: avatarEditor,
                     onComplete: onComplete
                 )
             }
@@ -3015,7 +3037,7 @@ private enum ProfileEventGrouper {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = event.displayTimeZone
         calendar.firstWeekday = 2
-        let now = Date()
+        let now = PreviewClock.now
         let currentWeekStart = calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? now
         let eventWeekStart = calendar.dateInterval(of: .weekOfYear, for: event.startAt)?.start ?? event.startAt
         let currentMonthStart = calendar.dateInterval(of: .month, for: now)?.start ?? now
@@ -3070,6 +3092,7 @@ private enum ProfileEventGrouper {
 private struct ProfileHeader: View {
     let profile: FriendUserSummary?
     let isUploadingAvatar: Bool
+    let showsIdentity: Bool
     let isAvatarMenuPresented: Binding<Bool>?
     let onChooseAvatarPhoto: (() -> Void)?
     let onTakeAvatarPhoto: (() -> Void)?
@@ -3080,11 +3103,13 @@ private struct ProfileHeader: View {
         profile: FriendUserSummary?,
         isUploadingAvatar: Bool,
         isAvatarMenuPresented: Binding<Bool>?,
+        showsIdentity: Bool = true,
         onChooseAvatarPhoto: (() -> Void)? = nil,
         onTakeAvatarPhoto: (() -> Void)? = nil,
         @ViewBuilder summary: () -> Summary
     ) {
         self.profile = profile
+        self.showsIdentity = showsIdentity
         self.isUploadingAvatar = isUploadingAvatar
         self.isAvatarMenuPresented = isAvatarMenuPresented
         self.onChooseAvatarPhoto = onChooseAvatarPhoto
@@ -3096,7 +3121,7 @@ private struct ProfileHeader: View {
         HStack(alignment: .bottom, spacing: 20) {
             avatar
 
-            if let profile {
+            if showsIdentity, let profile {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(profile.name)

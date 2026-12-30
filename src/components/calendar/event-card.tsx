@@ -24,9 +24,10 @@ import { useImageDominantColor } from "@/hooks/use-image-dominant-color";
 
 interface EventCardProps {
   event: EventCardItem;
+  href?: string;
 }
 
-export function EventCard({ event }: EventCardProps) {
+export function EventCard({ event, href }: EventCardProps) {
   const { eventHref, handleClick } = useEventCardLink(
     event.publicId,
     event.promo,
@@ -59,7 +60,11 @@ export function EventCard({ event }: EventCardProps) {
   const subtitle = event.venue?.name || event.organizer?.name || "TBA";
 
   return (
-    <Link href={eventHref} className="group block h-full" onClick={handleClick}>
+    <Link
+      href={href ?? eventHref}
+      className="group block h-full"
+      onClick={handleClick}
+    >
       <Card className="relative h-full min-h-[284px] cursor-pointer overflow-hidden rounded-[18px] !border-none bg-[#111116] p-0 shadow-[0_10px_30px_rgba(0,0,0,0.28)] ring-1 ring-white/[0.08] transition-all duration-300 group-hover:-translate-y-0.5 group-hover:ring-white/[0.14] md:min-h-[350px]">
         <div className="relative flex h-full min-h-[284px] flex-col overflow-hidden md:min-h-[350px]">
           {eventImageUrl ? (
@@ -97,8 +102,11 @@ export function EventCard({ event }: EventCardProps) {
 
           {event.promo || event.promoUrl ? (
             <div className="absolute left-3 top-3 z-10 flex max-w-[calc(100%-1.5rem)] items-center gap-1.5">
-              <span className="flex min-w-0 items-center gap-1.5 rounded-md bg-neon-teal shadow-[0_1px_6px_rgba(0,0,0,0.7)] px-2 py-1 text-[10px] font-medium leading-none text-black">
-                <Megaphone aria-label="Promotion" className="h-3.5 w-3.5 shrink-0 text-black" />
+              <span className="flex min-w-0 items-center gap-1.5 rounded-md bg-neon-teal px-2 py-1 text-[10px] font-medium leading-none text-black shadow-[0_1px_6px_rgba(0,0,0,0.7)]">
+                <Megaphone
+                  aria-label="Promotion"
+                  className="h-3.5 w-3.5 shrink-0 text-black"
+                />
                 <span className="truncate">{event.promo || "View Promo"}</span>
               </span>
             </div>

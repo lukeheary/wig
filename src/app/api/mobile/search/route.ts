@@ -1,3 +1,4 @@
+import { screenshotNow, withScreenshotFriends } from "@/server/dev/screenshot-friends";
 import { withVisibleProfiles } from "@/server/utils/profile-visibility";
 import { visibleEventSourceCondition } from "@/server/utils/event-source-visibility";
 import { auth } from "@clerk/nextjs/server";
@@ -142,7 +143,7 @@ export async function GET(request: Request) {
       : searchUser?.city && searchUser?.state
         ? resolveMetroArea({ city: searchUser.city, state: searchUser.state })
         : null;
-    const now = new Date();
+    const now = screenshotNow();
     const timeCondition = eventSearchTimeCondition(
       eventTimeFilter,
       now,
@@ -699,7 +700,7 @@ export async function GET(request: Request) {
       }
     }
 
-    return NextResponse.json({
+    const payload = {
       events: matchingEvents.map((event) => {
         const mapped = mapEventCategoryData(event);
         const currentUserRsvp = currentUserRsvpMap.get(mapped.id) ?? null;
@@ -884,7 +885,8 @@ export async function GET(request: Request) {
           isFollowed: followedPlaceIdSet.has(place.id),
         };
       }),
-    });
+    };
+    return NextResponse.json(await withScreenshotFriends(payload, "search"));
   } catch (error) {
     console.error("Mobile search error:", error);
     return NextResponse.json({ error: "Failed to search" }, { status: 500 });

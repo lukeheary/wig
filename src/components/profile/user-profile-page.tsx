@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  Camera,
   ChevronDown,
   Loader2,
   MoreHorizontal,
@@ -204,15 +203,6 @@ export function UserProfilePage({
                 identityKey={profile.id}
                 className="h-[104px] w-[104px] text-3xl md:h-40 md:w-40"
               />
-              {showSettings ? (
-                <Link
-                  href="/profile/settings"
-                  aria-label="Edit profile picture"
-                  className="absolute -bottom-0.5 -right-0.5 flex h-[34px] w-[34px] items-center justify-center rounded-full border-[3px] border-black bg-[#242428] text-white shadow-lg md:h-11 md:w-11"
-                >
-                  <Camera className="h-4 w-4 md:h-5 md:w-5" />
-                </Link>
-              ) : null}
             </div>
 
             <div className="min-w-0 flex-1 pb-1">

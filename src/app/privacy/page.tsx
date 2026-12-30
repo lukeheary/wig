@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
-import { WigLogo } from "@/components/ui/wig-logo";
+import { PublicInfoPage } from "@/components/public/public-info-page";
 
 export const metadata: Metadata = {
   title: "Privacy Policy | Who Is Going",
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: "dark",
-  themeColor: "#1B1B1D",
+  themeColor: "#000000",
 };
 
 const serviceProviders = [
@@ -63,20 +63,8 @@ function Bullets({ items }: { items: React.ReactNode[] }) {
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-background text-muted-foreground">
-      <header className="border-b border-border/70 bg-card">
-        <div className="container mx-auto flex h-16 items-center justify-between px-4">
-          <WigLogo />
-          <Link
-            href="/"
-            className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            Back to Who Is Going
-          </Link>
-        </div>
-      </header>
+    <PublicInfoPage currentPath="/privacy">
 
-      <main className="mx-auto max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
         <article className="space-y-10 text-[15px] leading-7 sm:text-base">
           <header className="space-y-4 border-b border-border/70 pb-8">
             <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">
@@ -567,7 +555,6 @@ export default function PrivacyPage() {
             </address>
           </Section>
         </article>
-      </main>
-    </div>
+    </PublicInfoPage>
   );
 }

@@ -25,7 +25,7 @@ import {
 } from "@/components/venue-hours-editor";
 
 export type PlaceType = "venue" | "organizer";
-export type ScraperType = "dice" | "posh" | "ticketmaster" | "eventbrite";
+export type ScraperType = "dice" | "posh" | "ticketmaster" | "eventbrite" | "ra";
 
 export interface PlaceScraperFormData {
   id?: string;
@@ -666,6 +666,7 @@ export function PlaceEditForm({
                       <SelectItem value="none">No scraper</SelectItem>
                       <SelectItem value="dice">Dice.fm</SelectItem>
                       <SelectItem value="posh">Posh</SelectItem>
+                      <SelectItem value="ra">Resident Advisor</SelectItem>
                       <SelectItem value="ticketmaster">Ticketmaster</SelectItem>
                       <SelectItem value="eventbrite">Eventbrite</SelectItem>
                     </SelectContent>

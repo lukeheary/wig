@@ -33,7 +33,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-type ScraperType = "dice" | "posh" | "ticketmaster" | "eventbrite";
+type ScraperType = "dice" | "posh" | "ticketmaster" | "eventbrite" | "ra";
 
 interface ScraperRow {
   id: string;
@@ -132,6 +132,7 @@ function formatScrapeError(data: ScrapeErrorResponse, status: number): string {
 const SCRAPER_LABELS: Record<ScraperType, string> = {
   dice: "Dice.fm",
   posh: "Posh",
+  ra: "Resident Advisor",
   ticketmaster: "Ticketmaster",
   eventbrite: "Eventbrite",
 };
@@ -141,11 +142,13 @@ const SCRAPER_TYPES: ScraperType[] = [
   "posh",
   "ticketmaster",
   "eventbrite",
+  "ra",
 ];
 
 const SCRAPER_WEBSITES: Record<ScraperType, string> = {
   dice: "https://dice.fm",
   posh: "https://posh.vip",
+  ra: "https://ra.co",
   ticketmaster: "https://www.ticketmaster.com",
   eventbrite: "https://www.eventbrite.com",
 };
@@ -674,7 +677,7 @@ export default function AdminScrapersPage() {
     });
   }, [isOrganizerImport, scrapeSessionId, venueMatches]);
 
-  const runScraper = async () => {
+  const runScraper = async (raHtml?: string) => {
     if (!selectedRow) return;
 
     setIsScraping(true);
@@ -715,6 +718,9 @@ export default function AdminScrapersPage() {
           stateCode: selectedRow.place.state,
           classificationName: selectedRow.classificationName ?? undefined,
         };
+      } else if (selectedRow.scraper === "ra") {
+        endpoint = "/api/scrape-ra";
+        payload = { url: selectedRow.searchString, html: raHtml };
       } else if (selectedRow.scraper === "eventbrite") {
         endpoint = "/api/scrape-eventbrite";
         payload = { url: selectedRow.searchString };
@@ -1022,7 +1028,7 @@ export default function AdminScrapersPage() {
                     </span>
                   </p>
                   <Button
-                    onClick={runScraper}
+                    onClick={() => runScraper()}
                     disabled={isScraping || isRunningAllPosh}
                   >
                     {isScraping ? (
@@ -1032,6 +1038,26 @@ export default function AdminScrapersPage() {
                     )}
                     Run Scraper
                   </Button>
+                  {selectedRow.scraper === "ra" && (
+                    <div className="space-y-2">
+                      <p className="text-xs text-muted-foreground">
+                        Run Scraper pulls upcoming events directly from Resident Advisor.
+                        Review the results below before importing. If RA is unavailable,
+                        you can also save the promoter page as HTML and load it here.
+                      </p>
+                      <a className="block underline" href={selectedRow.searchString.startsWith("https://ra.co/promoters/") ? selectedRow.searchString : "https://ra.co/promoters/61689"} target="_blank" rel="noreferrer">Open RA promoter page</a>
+                      <Label htmlFor="ra-saved-page">Load saved RA page</Label>
+                      <Input id="ra-saved-page" type="file" accept=".html,.htm" disabled={isScraping || isRunningAllPosh}
+                        onChange={async (event) => {
+                          const file = event.target.files?.[0];
+                          event.target.value = "";
+                          if (!file) return;
+                          if (file.size > 3_000_000) { setError("Choose an HTML file under 3 MB."); return; }
+                          try { await runScraper(await file.text()); }
+                          catch { setError("Could not read the saved RA page."); }
+                        }} />
+                    </div>
+                  )}
                 </div>
               )}
 

@@ -25,6 +25,7 @@ import { PageContainer } from "@/components/shared/page-container";
 import { SearchInput } from "@/components/ui/search-input";
 import { MobileFilterPills } from "@/components/ui/mobile-filter-pills";
 import { formatEventDate } from "@/lib/utils";
+import { webImageUrl } from "@/lib/web-image-url";
 
 type SearchFilter = "all" | "people" | "places" | "events";
 
@@ -46,12 +47,13 @@ function SearchResultImage({
   round?: boolean;
   fallback: React.ReactNode;
 }) {
+  const imageSrc = webImageUrl(src);
   return (
     <div
       className={`relative h-11 w-11 shrink-0 overflow-hidden border border-white/10 bg-[#111113] ${round ? "rounded-full" : "rounded-xl"}`}
     >
-      {src ? (
-        <Image src={src} alt={alt} fill sizes="44px" className="object-cover" />
+      {imageSrc ? (
+        <Image src={imageSrc} alt={alt} fill sizes="44px" className="object-cover" />
       ) : (
         <div className="flex h-full w-full items-center justify-center">
           {fallback}

@@ -1,5 +1,32 @@
 import Foundation
 
+/// Display-only clock supplied by the local backend's screenshot flag.
+/// Authentication, request timeouts, and cache expiry always use real time.
+enum PreviewClock {
+    private(set) static var screenshotDate: Date?
+
+    static var now: Date { screenshotDate ?? Date() }
+    static var cacheIdentity: String { screenshotDate?.description ?? "live" }
+
+    @MainActor
+    static func load() async {
+        screenshotDate = nil
+        #if DEBUG
+        struct Configuration: Decodable { let screenshotDate: String? }
+        let url = AppConfig.shared.apiBaseURL.appendingPathComponent("api/mobile/preview-config")
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.timeoutInterval = 5
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let config = try? JSONDecoder().decode(Configuration.self, from: data),
+              let value = config.screenshotDate else { return }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        screenshotDate = formatter.date(from: value)
+        #endif
+    }
+}
+
 struct AppConfig {
     static let shared = AppConfig()
 

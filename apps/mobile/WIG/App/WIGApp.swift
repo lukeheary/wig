@@ -91,6 +91,7 @@ private struct ConfiguredAppRootView: View {
             }
             .task(id: configuredPublishableKey) {
                 isReady = false
+                await PreviewClock.load()
 
                 let defaults = UserDefaults.standard
                 let previousPublishableKey = defaults.string(forKey: storedPublishableKeyDefaultsKey)

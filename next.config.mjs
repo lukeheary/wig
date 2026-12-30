@@ -94,12 +94,27 @@ const nextConfig = {
     ];
   },
   images: {
+    localPatterns: [
+      { pathname: "/**", search: "" },
+      // Object keys vary per image; allow their query string on this route only.
+      { pathname: "/api/storage-image" },
+    ],
     // The development-only storage fallback is served by this same Next app.
     // Keep private-IP fetching disabled in production.
     dangerouslyAllowLocalIP: process.env.NODE_ENV === "development",
     remotePatterns: [
       ...(storageImagePattern ? [storageImagePattern] : []),
       ...developmentStorageImagePatterns,
+      {
+        protocol: "https",
+        hostname: "images.ra.co",
+        pathname: "/**",
+      },
+      {
+        protocol: "https",
+        hostname: "static.ra.co",
+        pathname: "/**",
+      },
       // Keep any legacy fully-qualified S3 image values renderable.
       {
         protocol: "https",

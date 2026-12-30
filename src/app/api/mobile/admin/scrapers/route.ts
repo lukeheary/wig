@@ -30,6 +30,7 @@ const scraperTypeSchema = z.enum([
   "posh",
   "ticketmaster",
   "eventbrite",
+  "ra",
 ]);
 
 const runScraperSchema = z.object({
@@ -314,6 +315,8 @@ async function runSelectedScraper(
       stateCode: row.place.state,
       classificationName: row.classificationName ?? undefined,
     });
+  } else if (row.scraper === "ra") {
+    throw new Error("Use the web Scrapers page to import Resident Advisor events.");
   } else {
     result = await scrapeEventbrite(row.searchString);
   }

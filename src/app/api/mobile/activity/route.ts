@@ -1,5 +1,5 @@
 import { withVisibleProfiles } from "@/server/utils/profile-visibility";
-import { withScreenshotFriends } from "@/server/dev/screenshot-friends";
+import { withScreenshotFriends, screenshotNow } from "@/server/dev/screenshot-friends";
 import { visibleEventIdCondition } from "@/server/utils/event-source-visibility";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
@@ -685,7 +685,7 @@ export async function GET(request: Request) {
     currentUserLocation,
     activities,
   }, isHomePreview ? "home-activity" : "activity");
-  const upcoming = upcomingActivities<(typeof activities)[number]>(payload.activities);
+  const upcoming = upcomingActivities<(typeof activities)[number]>(payload.activities, screenshotNow());
   if (isHomePreview) {
     const requestedCity = searchParams.get("metroCity")?.trim();
     const requestedState = searchParams.get("metroState")?.trim().toUpperCase();
@@ -698,7 +698,7 @@ export async function GET(request: Request) {
       const metro = resolveMetroArea(activity.event);
       return metro?.city === selectedMetro.city && metro?.state === selectedMetro.state;
     });
-    return NextResponse.json({ ...payload, activities: recentUpcomingActivities(preview).slice(0, limit) });
+    return NextResponse.json({ ...payload, activities: recentUpcomingActivities(preview, screenshotNow()).slice(0, limit) });
   }
   return NextResponse.json({
     ...payload,

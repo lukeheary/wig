@@ -45,7 +45,7 @@ final class EventFeedViewModel: ObservableObject {
 
     static func preload(using apiClient: APIClient, cacheIdentity: String) async {
         let viewModel = EventFeedViewModel()
-        let weekStart = Self.startOfWeek(for: .now)
+        let weekStart = Self.startOfWeek(for: PreviewClock.now)
         await viewModel.load(
             weekStart: weekStart,
             using: apiClient,
@@ -54,7 +54,7 @@ final class EventFeedViewModel: ObservableObject {
     }
 
     static func prefetchInitialArtwork(cacheIdentity: String) async {
-        let weekStart = Self.startOfWeek(for: .now)
+        let weekStart = Self.startOfWeek(for: PreviewClock.now)
         let loadKey = LoadKey(weekStart: Self.cacheKey(for: weekStart), cacheIdentity: cacheIdentity)
 
         // Future events can appear only in What's New, so warm its initially visible
@@ -97,7 +97,7 @@ final class EventFeedViewModel: ObservableObject {
         forceRefresh: Bool = false
     ) async {
         await load(
-            weekStart: Self.startOfWeek(for: .now),
+            weekStart: Self.startOfWeek(for: PreviewClock.now),
             using: apiClient,
             cacheIdentity: cacheIdentity,
             forceRefresh: forceRefresh
@@ -117,6 +117,7 @@ final class EventFeedViewModel: ObservableObject {
         let diskIdentity = [
             AppConfig.shared.apiBaseURL.absoluteString,
             AppConfig.shared.clerkPublishableKey,
+            PreviewClock.cacheIdentity,
             cacheIdentity,
         ].joined(separator: "|")
         if activeCacheIdentity != diskIdentity {
@@ -166,7 +167,7 @@ final class EventFeedViewModel: ObservableObject {
             }
 
             do {
-                let response = try await inFlightLoad.value
+                let response = retainingLatestWhilePending(try await inFlightLoad.value, for: cacheKey)
                 guard Self.loadGenerations[loadKey] == inFlightToken,
                       activeCacheIdentity == diskIdentity else {
                     return
@@ -214,7 +215,7 @@ final class EventFeedViewModel: ObservableObject {
             Self.inFlightLoads[loadKey] = loadTask
             Self.loadGenerations[loadKey] = token
 
-            let response = try await loadTask.value
+            let response = retainingLatestWhilePending(try await loadTask.value, for: cacheKey)
             guard Self.loadGenerations[loadKey] == token,
                   activeCacheIdentity == diskIdentity else {
                 return
@@ -223,7 +224,7 @@ final class EventFeedViewModel: ObservableObject {
             responsesByWeek[cacheKey] = response
             Self.preloadedResponses[loadKey] = response
             Self.fetchedAt[loadKey] = .now
-            if cacheKey == Self.cacheKey(for: Self.startOfWeek(for: .now)) {
+            if cacheKey == Self.cacheKey(for: Self.startOfWeek(for: PreviewClock.now)) {
                 Self.diskCache.write(response, identity: diskIdentity, weekStart: cacheKey)
             }
             rememberCurrentUserLocation(from: response)
@@ -244,6 +245,30 @@ final class EventFeedViewModel: ObservableObject {
         }
     }
 
+    // Week responses omit the supplemental collection while it refreshes.
+    // Preserve the last successful collection until its replacement arrives,
+    // including when the replacement is authoritatively empty.
+    private func retainingLatestWhilePending(
+        _ response: MobileEventsResponse,
+        for key: Date
+    ) -> MobileEventsResponse {
+        guard response.latestFromPlacesPending == true,
+              response.latestFromPlaces == nil,
+              let previous = responsesByWeek[key],
+              previous.latestFromPlaces != nil else { return response }
+
+        return MobileEventsResponse(
+            events: response.events,
+            latestFromFollows: previous.latestFromFollows,
+            latestFromPlaces: previous.latestFromPlaces,
+            hasFollowedPlaces: response.hasFollowedPlaces ?? previous.hasFollowedPlaces,
+            availableCities: response.availableCities,
+            currentUserLocation: response.currentUserLocation,
+            feedTimeZone: response.feedTimeZone,
+            latestFromPlacesPending: true
+        )
+    }
+
     // Keep the full carousel in the next launch's disk snapshot, without making
     // the first weekly response wait for it. Ignore updates for a replaced feed.
     func mergeLatest(
@@ -255,7 +280,7 @@ final class EventFeedViewModel: ObservableObject {
         let key = Self.cacheKey(for: weekStart)
         let loadKey = LoadKey(weekStart: key, cacheIdentity: cacheIdentity)
         let identity = [AppConfig.shared.apiBaseURL.absoluteString,
-                        AppConfig.shared.clerkPublishableKey, cacheIdentity].joined(separator: "|")
+                        AppConfig.shared.clerkPublishableKey, PreviewClock.cacheIdentity, cacheIdentity].joined(separator: "|")
         guard activeCacheIdentity == identity,
               responsesByWeek[key] == expected,
               Self.preloadedResponses[loadKey] == expected,
@@ -273,7 +298,7 @@ final class EventFeedViewModel: ObservableObject {
         responsesByWeek[key] = merged
         Self.preloadedResponses[loadKey] = merged
         state = .loaded(merged)
-        if key == Self.cacheKey(for: Self.startOfWeek(for: .now)) {
+        if key == Self.cacheKey(for: Self.startOfWeek(for: PreviewClock.now)) {
             Self.diskCache.write(merged, identity: identity, weekStart: key)
         }
     }
@@ -316,7 +341,7 @@ final class EventFeedViewModel: ObservableObject {
 
     static func displayRangeStartDate(
         for weekStart: Date,
-        now: Date = .now,
+        now: Date = PreviewClock.now,
         timeZone: TimeZone = .autoupdatingCurrent
     ) -> Date {
         let calendar = calendar(timeZone: timeZone)

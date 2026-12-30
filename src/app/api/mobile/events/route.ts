@@ -1,5 +1,5 @@
 import { withVisibleProfiles } from "@/server/utils/profile-visibility";
-import { withScreenshotFriends } from "@/server/dev/screenshot-friends";
+import { withScreenshotFriends, screenshotNow } from "@/server/dev/screenshot-friends";
 import { visibleEventSourceCondition } from "@/server/utils/event-source-visibility";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
@@ -216,7 +216,7 @@ export async function GET(request: Request) {
     ? Math.min(Math.max(limitParam, 1), 500)
     : 20;
 
-  const now = new Date();
+  const now = screenshotNow();
   const { userId, isPreview } = await currentMobileUserContext();
   const authenticatedUserId = isPreview ? null : userId;
 

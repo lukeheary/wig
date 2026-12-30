@@ -50,10 +50,28 @@ export function getInterestedCount(event: EventCardItem) {
 }
 
 export function getEventImageUrl(event: EventCardItem) {
-  return (
+  const imageUrl =
     event.coverImageUrl ||
     event.venue?.logoImageUrl ||
     event.organizer?.logoImageUrl ||
-    null
-  );
+    null;
+
+  // The development storage proxy belongs to this app. Use loopback for
+  // image optimization so previews do not depend on a reachable LAN address.
+  if (imageUrl && process.env.NODE_ENV === "development") {
+    try {
+      const url = new URL(imageUrl);
+      if (
+        url.origin === process.env.NEXT_PUBLIC_APP_URL &&
+        url.pathname === "/api/storage-image"
+      ) {
+        url.hostname = "localhost";
+        return url.toString();
+      }
+    } catch {
+      // Relative image paths already use the current origin.
+    }
+  }
+
+  return imageUrl;
 }

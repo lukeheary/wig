@@ -1,6 +1,9 @@
 #include "Base.xcconfig"
 #include? "Local.xcconfig"
 
+// Simulator shares the Mac's loopback interface, independent of its Wi-Fi IP.
+API_BASE_URL[sdk=iphonesimulator*] = http:/$()/localhost:3001
+
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG
 
 // Install alongside the App Store app with separate storage and callbacks.

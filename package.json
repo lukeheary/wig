@@ -11,6 +11,7 @@
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
     "db:migrate": "node src/server/db/migrate-http.mjs",
+    "scrape:ra:test": "node --import tsx src/server/dev/test-ra-scraper.ts",
     "db:backfill-event-timezones": "tsx src/server/db/backfill-event-timezones.ts",
     "db:backfill-event-public-ids": "tsx src/server/db/backfill-event-public-ids.ts",
     "db:dedupe-dice-events": "tsx src/server/db/dedupe-dice-events.ts",

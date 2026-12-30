@@ -403,6 +403,7 @@ private struct MobileOnboardingGateErrorView: View {
 struct MobileOnboardingView: View {
     let initialState: MobileOnboardingState
     let mode: MobileProfileFormMode
+    let avatarEditor: AnyView?
     let onComplete: () -> Void
 
     @Environment(\.apiClient) private var apiClient
@@ -473,10 +474,12 @@ struct MobileOnboardingView: View {
     init(
         initialState: MobileOnboardingState,
         mode: MobileProfileFormMode = .onboarding,
+        avatarEditor: AnyView? = nil,
         onComplete: @escaping () -> Void
     ) {
         self.initialState = initialState
         self.mode = mode
+        self.avatarEditor = avatarEditor
         self.onComplete = onComplete
 
         let initialDate = Self.date(from: initialState.dateOfBirth)
@@ -580,7 +583,11 @@ struct MobileOnboardingView: View {
 
     private var profileFields: some View {
         VStack(alignment: .leading, spacing: AppFormStyle.fieldSpacing) {
-            if dynamicTypeSize.isAccessibilitySize {
+            if mode == .editing, let avatarEditor {
+                avatarEditor
+                    .frame(maxWidth: .infinity, alignment: .center)
+                profileNameFields
+            } else if dynamicTypeSize.isAccessibilitySize {
                 profileNameFields
             } else {
                 HStack(alignment: .top, spacing: 12) { profileNameFields }

@@ -5,6 +5,7 @@ import { events } from "@/server/db/schema";
 export const EVENT_SOURCES = [
   "ticketmaster",
   "eventbrite",
+  "ra",
   "posh",
   "dice",
 ] as const;
