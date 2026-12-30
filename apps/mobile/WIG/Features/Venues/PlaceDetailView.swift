@@ -17,6 +17,7 @@ struct PlaceDetailView: View {
     @State private var isUnfollowConfirmationPresented = false
     @State private var isHideFromHomeConfirmationPresented = false
     @State private var presentedWebsite: PlaceWebsiteDestination?
+    @State private var sharedProfile: PlaceProfileShareDestination?
     @State private var creationDestination: PlaceEventCreationDestination?
     @State private var reportContext: MobileSupportReportContext?
     @State private var headerOpacity: CGFloat = 1
@@ -188,6 +189,9 @@ struct PlaceDetailView: View {
             NavigationStack {
                 MobileNewSupportRequestView(reportContext: context)
             }
+        }
+        .sheet(item: $sharedProfile) { destination in
+            PlaceProfileShareSheet(url: destination.url)
         }
         .sheet(item: $presentedWebsite) { destination in
             PlaceWebsiteBrowser(url: destination.url)
@@ -373,6 +377,18 @@ struct PlaceDetailView: View {
                 }
                 .tint(.white)
             }
+
+            Button {
+                let url = URL(string: "https://www.whoisgoing.com")!
+                    .appendingPathComponent(detail.type.rawValue)
+                    .appendingPathComponent(detail.slug)
+                AppAnalytics.log(.share, ["content_type": "place", "method": "system_share_sheet"])
+                sharedProfile = PlaceProfileShareDestination(url: url)
+            } label: {
+                Label("Share Profile", systemImage: "square.and.arrow.up")
+                    .foregroundStyle(.white)
+            }
+            .tint(.white)
 
             if let website {
                 Button {
@@ -1199,6 +1215,21 @@ private enum PlaceEventGrouper {
             updatedAt: nil
         )
     )
+}
+
+private struct PlaceProfileShareDestination: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
+private struct PlaceProfileShareSheet: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [WIGShareItemSource(url: url)], applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
 
 private struct PlaceWebsiteDestination: Identifiable {

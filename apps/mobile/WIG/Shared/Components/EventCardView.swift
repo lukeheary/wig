@@ -1,4 +1,5 @@
 import ClerkKit
+import LinkPresentation
 import CoreImage
 import CoreImage.CIFilterBuiltins
 import SwiftUI
@@ -1182,4 +1183,42 @@ private struct EventSocialAvatarView: View {
     )
     .padding()
     .background(.black)
+}
+
+// Supply the same opaque brand artwork for every native link share.
+final class WIGShareItemSource: NSObject, UIActivityItemSource {
+    private let url: URL
+
+    init(url: URL) {
+        self.url = url
+        super.init()
+    }
+
+    func activityViewControllerPlaceholderItem(_ activityViewController: UIActivityViewController) -> Any {
+        url
+    }
+
+    func activityViewController(
+        _ activityViewController: UIActivityViewController,
+        itemForActivityType activityType: UIActivity.ActivityType?
+    ) -> Any? {
+        url
+    }
+
+    func activityViewControllerLinkMetadata(_ activityViewController: UIActivityViewController) -> LPLinkMetadata? {
+        let metadata = LPLinkMetadata()
+        metadata.originalURL = url
+        metadata.url = url
+        metadata.title = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+            ?? "Who Is Going"
+
+        // Use the opaque, full-resolution square artwork. A compiled home-screen
+        // icon can carry system masking/presentation that is unsuitable for a
+        // link thumbnail. Keep ShareAppIcon identical to the AppIcon source.
+        if let icon = UIImage(named: "ShareAppIcon") {
+            metadata.iconProvider = NSItemProvider(object: icon)
+            metadata.imageProvider = NSItemProvider(object: icon)
+        }
+        return metadata
+    }
 }

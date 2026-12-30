@@ -2449,7 +2449,15 @@ private struct ShareSheet: UIViewControllerRepresentable {
     let activityItems: [Any]
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: activityItems, applicationActivities: nil)
+        UIActivityViewController(
+            activityItems: activityItems.map { item -> Any in
+                if let url = item as? URL {
+                    return WIGShareItemSource(url: url)
+                }
+                return item
+            },
+            applicationActivities: nil
+        )
     }
 
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}

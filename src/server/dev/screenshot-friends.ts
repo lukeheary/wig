@@ -2,7 +2,7 @@
 import { RSVP_DECLINE_REASON_VALUES } from "../../lib/rsvp";
 
 // Flip this one flag to restore all screenshot users, RSVPs, plans, and activity.
-const ENABLE_SCREENSHOT_DATA = true;
+const ENABLE_SCREENSHOT_DATA = false;
 
 // October 19, 2026 at 9:41 PM in Boston. Keep real event dates and artwork.
 export function screenshotNow() {

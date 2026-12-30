@@ -972,12 +972,6 @@ struct PlaceRowView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            if clerk.user != nil && place.isFollowed {
-                Text("Following")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.58))
-                    .fixedSize()
-            }
         }
         .padding(.vertical, 5)
         .frame(height: rowHeight)
@@ -988,7 +982,8 @@ struct PlaceRowView: View {
         let eventDetail = count > 0
             ? " • \(count) upcoming event\(count == 1 ? "" : "s")"
             : ""
-        return "\(place.type.displayName)\(eventDetail)"
+        let followingDetail = clerk.user != nil && place.isFollowed ? " • Following" : ""
+        return "\(place.type.displayName)\(followingDetail)\(eventDetail)"
     }
 
     private var cardRowContent: some View {
