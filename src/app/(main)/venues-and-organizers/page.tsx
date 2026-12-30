@@ -153,10 +153,10 @@ function PlaceSkeletonGrid({ count = 9 }: { count?: number }) {
       {Array.from({ length: count }).map((_, index) => (
         <div
           key={`place-skeleton-${index}`}
-          className="h-28 rounded-2xl bg-card p-2"
+          className="h-24 rounded-2xl bg-white/[0.04] p-3"
         >
           <div className="flex h-full animate-pulse">
-            <div className="h-24 w-24 flex-shrink-0 rounded-2xl bg-muted" />
+            <div className="h-[72px] w-[72px] flex-shrink-0 rounded-xl bg-muted" />
             <div className="flex-1 space-y-2 py-1 pl-3 pr-1">
               <div className="h-4 w-3/4 rounded-full bg-muted" />
               <div className="h-3 w-1/2 rounded-full bg-muted" />
@@ -326,7 +326,7 @@ function PlacesPageContent() {
   const isLoading = isLoadingPlaces;
 
   return (
-    <PageContainer className="min-h-screen bg-black !px-2 !pt-0 md:bg-background md:!px-4 md:!pt-4">
+    <PageContainer className="min-h-screen bg-black !px-2 !pt-0 md:!px-4 md:!pt-4">
       {/* Search and Filters */}
       <div className="fixed inset-x-0 top-0 z-40 px-3 pb-3 pt-3 md:hidden">
         <div className="grid h-12 grid-cols-[5.75rem_1fr_5.75rem] items-center">
@@ -398,7 +398,7 @@ function PlacesPageContent() {
         <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
           <Link
             href="/activity/search?filter=places"
-            className="flex h-10 w-full items-center gap-2 rounded-md border border-input bg-background px-3 text-sm text-muted-foreground shadow-sm"
+            className="flex h-10 w-full items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 text-sm text-muted-foreground shadow-sm"
           >
             <Search className="h-4 w-4" />
             Search venues &amp; organizers...
@@ -419,7 +419,7 @@ function PlacesPageContent() {
               ]}
               placeholder="Select city"
               title="Select City"
-              className="min-w-0 flex-1 sm:w-[180px] sm:flex-none"
+              className="h-10 min-w-0 flex-1 border-white/10 bg-white/[0.04] sm:w-[160px] sm:flex-none"
             />
 
             {/* Type Filter */}
@@ -434,7 +434,7 @@ function PlacesPageContent() {
               ]}
               placeholder="Filter"
               title="Filter Places"
-              className="min-w-0 flex-1 sm:w-[180px] sm:flex-none"
+              className="h-10 min-w-0 flex-1 border-white/10 bg-white/[0.04] sm:w-[160px] sm:flex-none"
             />
           </div>
         </div>
@@ -514,16 +514,16 @@ function PlacesPageContent() {
                 key={`${item.type}-${item.id}`}
                 href={`/${item.type === "venue" ? "venue" : "organizer"}/${item.slug}`}
               >
-                <Card className="relative h-28 cursor-pointer overflow-hidden !border-none bg-card p-2 transition-all duration-300 hover:bg-accent/50">
+                <Card className="relative h-24 cursor-pointer overflow-hidden rounded-2xl !border-none bg-white/[0.04] p-3 transition-colors hover:bg-white/[0.07]">
                   <div className="flex h-full">
-                    <div className="relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-2xl bg-muted">
+                    <div className="relative h-[72px] w-[72px] flex-shrink-0 overflow-hidden rounded-xl bg-muted">
                       {item.logoImageUrl ? (
                         <Image
                           src={item.logoImageUrl}
                           alt={item.name}
                           fill
                           className="object-cover"
-                          sizes="96px"
+                          sizes="72px"
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center">
@@ -536,13 +536,13 @@ function PlacesPageContent() {
                       )}
                     </div>
 
-                    <div className="font-space-grotesk flex flex-1 flex-col justify-between py-1 pl-3 pr-1">
-                      <div className="space-y-1.5">
-                        <h3 className="line-clamp-2 text-base font-medium leading-tight">
+                    <div className="font-space-grotesk flex min-w-0 flex-1 flex-col justify-center pl-3">
+                      <div className="space-y-1">
+                        <h3 className="truncate text-sm font-semibold leading-tight">
                           {item.name}
                         </h3>
                         {item.city && item.state && (
-                          <div className="flex items-center gap-1.5 text-sm font-medium text-neon-teal">
+                          <div className="flex items-center gap-1.5 text-xs font-medium text-neon-teal">
                             {/*<MapPin className="h-3.5 w-3.5" />*/}
                             <span>
                               {item.city}, {item.state}
@@ -551,7 +551,7 @@ function PlacesPageContent() {
                         )}
                         <div
                           className={cn(
-                            "flex items-center gap-1.5 text-sm",
+                            "flex items-center gap-1.5 text-xs",
                             item.eventCount === 0
                               ? "hidden"
                               : "text-muted-foreground"
@@ -564,8 +564,8 @@ function PlacesPageContent() {
                           </span>
                         </div>
                       </div>
-                      <div className="flex justify-end">
-                        <span className="text-xs text-muted-foreground/50">
+                      <div className="absolute bottom-2.5 right-3 flex justify-end">
+                        <span className="text-[10px] text-muted-foreground/60">
                           {item.type === "venue" ? "Venue" : "Organizer"}
                         </span>
                       </div>

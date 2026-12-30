@@ -65,8 +65,8 @@ export function EventCard({ event, href }: EventCardProps) {
       className="group block h-full"
       onClick={handleClick}
     >
-      <Card className="relative h-full min-h-[284px] cursor-pointer overflow-hidden rounded-[18px] !border-none bg-[#111116] p-0 shadow-[0_10px_30px_rgba(0,0,0,0.28)] ring-1 ring-white/[0.08] transition-all duration-300 group-hover:-translate-y-0.5 group-hover:ring-white/[0.14] md:min-h-[350px]">
-        <div className="relative flex h-full min-h-[284px] flex-col overflow-hidden md:min-h-[350px]">
+      <Card className="relative h-full min-h-[284px] cursor-pointer overflow-hidden rounded-[18px] !border-none bg-[#111116] p-0 shadow-[0_10px_30px_rgba(0,0,0,0.28)] ring-1 ring-white/[0.08] transition-all duration-300 group-hover:-translate-y-0.5 group-hover:ring-white/[0.14] md:min-h-[300px]">
+        <div className="relative flex h-full min-h-[284px] flex-col overflow-hidden md:min-h-[300px]">
           {eventImageUrl ? (
             <Image
               src={eventImageUrl}
@@ -112,7 +112,7 @@ export function EventCard({ event, href }: EventCardProps) {
             </div>
           ) : null}
 
-          <div className="font-space-grotesk relative z-10 mt-auto space-y-1 px-4 pb-4 pt-28 text-white md:px-5 md:pb-5">
+          <div className="font-space-grotesk relative z-10 mt-auto space-y-1 px-4 pb-4 pt-28 text-white">
             <EventSocialOverlay
               users={socialUsers}
               size="md"
@@ -120,7 +120,7 @@ export function EventCard({ event, href }: EventCardProps) {
               reverse
               stackClassName="mb-1"
             />
-            <h3 className="line-clamp-1 text-base/5 font-semibold tracking-tight transition-colors group-hover:text-white">
+            <h3 className="line-clamp-1 text-sm/5 font-semibold tracking-tight transition-colors group-hover:text-white">
               {titleMain}
               {trailingParenthetical ? (
                 <span className="whitespace-nowrap">
@@ -132,7 +132,7 @@ export function EventCard({ event, href }: EventCardProps) {
 
             <div
               className={cn(
-                "text-sm font-medium leading-tight text-neon-teal",
+                "text-[13px] font-medium leading-tight text-neon-teal",
                 hasInactiveStatus && "line-through"
               )}
             >
@@ -140,7 +140,7 @@ export function EventCard({ event, href }: EventCardProps) {
             </div>
 
             <div className="flex min-w-0 items-center gap-2">
-              <div className="line-clamp-1 min-w-0 flex-1 text-sm font-medium leading-tight text-white/75">
+              <div className="line-clamp-1 min-w-0 flex-1 text-[13px] font-medium leading-tight text-white/75">
                 {subtitle}
               </div>
               {interestedCount > 0 && (

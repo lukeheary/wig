@@ -3,10 +3,10 @@
 export function PlacePageSkeleton() {
   return (
     <div className="bg-background pb-6">
-      <div className="container mx-auto animate-pulse">
+      <div className="container mx-auto animate-pulse md:pt-8">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-4">
-            <div className="h-24 w-24 flex-shrink-0 rounded-2xl bg-muted md:h-32 md:w-32" />
+            <div className="h-24 w-24 flex-shrink-0 rounded-2xl bg-muted md:h-28 md:w-28" />
             <div>
               <div className="h-8 w-40 rounded-full bg-muted md:h-9 md:w-56" />
               <div className="mt-2 h-5 w-24 rounded-full bg-muted" />

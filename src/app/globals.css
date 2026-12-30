@@ -4,8 +4,8 @@
 
 @layer base {
   :root {
-    /* Dark theme as default - #141416 background */
-    --background: 240 6% 8%;
+    /* WIG uses the same black canvas as the native app. */
+    --background: 0 0% 0%;
     --foreground: 0 0% 95%;
     --card: 240 5% 11%;
     --card-foreground: 0 0% 95%;
@@ -29,7 +29,7 @@
 
   .dark {
     /* Keep dark theme consistent */
-    --background: 240 6% 8%;
+    --background: 0 0% 0%;
     --foreground: 0 0% 95%;
     --card: 240 5% 11%;
     --card-foreground: 0 0% 95%;

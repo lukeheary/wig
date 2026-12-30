@@ -131,8 +131,8 @@ export function UserProfilePage({
 
   return (
     <main className="min-h-screen bg-black">
-      <div className="mx-auto w-full pb-12">
-        <section className="relative mx-auto max-w-5xl px-4 pb-8 pt-5 md:mt-8 md:rounded-[2rem] md:border md:border-white/10 md:bg-white/[0.035] md:px-10 md:pb-10 md:pt-10">
+      <div className="container mx-auto w-full pb-12 md:pt-6">
+        <section className="relative px-0 pb-8 pt-5 md:pb-8 md:pt-2">
           <div
             className={
               showSettings
@@ -162,7 +162,7 @@ export function UserProfilePage({
               {profile.username}
             </p>
           </div>
-          <label className="absolute right-3 top-3 flex h-[46px] w-[46px] cursor-pointer items-center justify-center rounded-full border border-white/15 bg-[#242426]/85 text-white shadow-[0_18px_50px_rgba(0,0,0,0.55)] backdrop-blur-2xl md:right-8 md:top-8 md:h-12 md:w-12">
+          <label className="absolute right-3 top-3 flex h-[46px] w-[46px] cursor-pointer items-center justify-center rounded-full border border-white/15 bg-[#242426]/85 text-white shadow-[0_18px_50px_rgba(0,0,0,0.55)] backdrop-blur-2xl md:right-0 md:top-2 md:h-10 md:w-10">
             <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
             <select
               ref={(select) => {
@@ -195,13 +195,13 @@ export function UserProfilePage({
             </select>
           </label>
 
-          <div className="mt-12 flex items-end gap-5 md:mt-0 md:items-center md:gap-10 md:pr-16">
+          <div className="mt-12 flex items-end gap-5 md:mt-0 md:items-center md:gap-6 md:pr-14">
             <div className="relative shrink-0">
               <UserAvatar
                 src={profile.avatarImageUrl}
                 name={name}
                 identityKey={profile.id}
-                className="h-[104px] w-[104px] text-3xl md:h-40 md:w-40"
+                className="h-[104px] w-[104px] text-3xl md:h-28 md:w-28"
               />
             </div>
 
@@ -210,7 +210,7 @@ export function UserProfilePage({
                 <p className="mb-1 hidden text-sm font-semibold text-white/45 md:block">
                   @{profile.username}
                 </p>
-                <h1 className="truncate text-[17px] font-bold tracking-tight md:text-4xl">
+                <h1 className="truncate text-[17px] font-bold tracking-tight md:text-2xl">
                   {name}
                 </h1>
                 {profile.city && profile.state ? (
@@ -221,13 +221,13 @@ export function UserProfilePage({
               </div>
 
               <div
-                className={`mt-3.5 grid gap-4 md:mt-7 md:max-w-xl md:gap-8 ${profile.isCurrentUser ? "grid-cols-3" : "grid-cols-2"}`}
+                className={`mt-3.5 grid gap-4 md:mt-4 md:max-w-xs md:gap-6 ${profile.isCurrentUser ? "grid-cols-3" : "grid-cols-2"}`}
               >
                 <Link
                   href={friendsHref}
                   className="flex flex-col transition-opacity hover:opacity-80"
                 >
-                  <span className="text-base font-semibold text-white md:text-2xl">
+                  <span className="text-base font-semibold text-white md:text-xl">
                     {data.friendCount}
                   </span>
                   <span className="text-[11px] font-medium text-muted-foreground md:text-sm">
@@ -243,7 +243,7 @@ export function UserProfilePage({
                       : "pointer-events-none"
                   }`}
                 >
-                  <span className="text-base font-semibold text-white md:text-2xl">
+                  <span className="text-base font-semibold text-white md:text-xl">
                     {data.followingCount}
                   </span>
                   <span className="text-[11px] font-medium text-muted-foreground md:text-sm">
@@ -255,7 +255,7 @@ export function UserProfilePage({
                     href="/profile/requests"
                     className="flex flex-col transition-opacity hover:opacity-80"
                   >
-                    <span className="text-base font-semibold text-white md:text-2xl">
+                    <span className="text-base font-semibold text-white md:text-xl">
                       {data.requestCount}
                     </span>
                     <span className="text-[11px] font-medium text-muted-foreground md:text-sm">
@@ -270,7 +270,7 @@ export function UserProfilePage({
             profile.friendStatus === "pending_received" ? (
               <Button
                 asChild
-                className="mt-6 h-12 w-full rounded-xl text-base font-semibold md:ml-[12.5rem] md:w-[calc(100%-12.5rem)]"
+                className="mt-6 h-12 w-full rounded-xl text-base font-semibold md:ml-[8.5rem] md:h-10 md:w-48 md:text-sm"
               >
                 <Link href="/profile/requests">Respond to Request</Link>
               </Button>
@@ -281,7 +281,7 @@ export function UserProfilePage({
                   profile.friendStatus !== "none" || sendRequest.isPending
                 }
                 onClick={() => sendRequest.mutate({ friendUserId: profile.id })}
-                className={`mt-6 h-12 w-full rounded-xl text-base font-semibold md:ml-[12.5rem] md:w-[calc(100%-12.5rem)] ${profile.friendStatus === "none" ? "bg-sky-300 text-black hover:bg-sky-300/90" : "border border-white/15 bg-white/[0.07] text-white opacity-100"}`}
+                className={`mt-6 h-12 w-full rounded-xl text-base font-semibold md:ml-[8.5rem] md:h-10 md:w-48 md:text-sm ${profile.friendStatus === "none" ? "bg-sky-300 text-black hover:bg-sky-300/90" : "border border-white/15 bg-white/[0.07] text-white opacity-100"}`}
               >
                 {profile.friendStatus === "accepted"
                   ? "Friends"
@@ -312,13 +312,9 @@ export function UserProfilePage({
 function ProfilePromotingSection({ events }: { events: any[] }) {
   return (
     <section className="mb-8">
-      <div className="container mx-auto px-4">
+      <div className="w-full">
         <ProfileMonthHeader title="Promoting" />
-        <HomeMobileEventRail
-          events={events}
-          desktopLayout="rail"
-          desktopBleed
-        />
+        <HomeMobileEventRail events={events} desktopLayout="rail" />
       </div>
     </section>
   );
@@ -335,7 +331,7 @@ function ProfileEventSections({
 }) {
   if (sections.length === 0) {
     return (
-      <div className="container mx-auto px-5 md:px-8">
+      <div className="w-full">
         <ProfileSectionHeading
           title={mode === "upcoming" ? "Upcoming" : "Past"}
           mode={mode}
@@ -375,13 +371,13 @@ function ProfileSectionHeading({
   return (
     <div className="flex items-center justify-between">
       {title ? (
-        <h2 className="text-[19px] font-bold tracking-tight md:text-2xl">
+        <h2 className="text-[19px] font-bold tracking-tight md:text-xl">
           {title}
         </h2>
       ) : (
         <span />
       )}
-      <label className="relative flex items-center text-[13px] font-medium text-muted-foreground md:text-lg">
+      <label className="relative flex items-center text-[13px] font-medium text-muted-foreground md:text-sm">
         <select
           aria-label="Profile events"
           value={mode}
@@ -419,7 +415,7 @@ function ProfileMonthHeader({
               ? `${title}: scroll events back to the beginning`
               : undefined
           }
-          className={`text-left text-[19px] font-bold tracking-tight md:text-2xl ${showBackToStart ? "cursor-pointer" : "cursor-default"}`}
+          className={`text-left text-[19px] font-bold tracking-tight md:text-xl ${showBackToStart ? "cursor-pointer" : "cursor-default"}`}
         >
           {title}
         </button>
@@ -451,7 +447,7 @@ function ProfileMonthSection({
 
   return (
     <section>
-      <div className="container mx-auto flex items-start justify-between px-4">
+      <div className="flex items-start justify-between">
         <ProfileMonthHeader
           title={title}
           showBackToStart={canScrollBack && !isResettingScroll}
@@ -464,11 +460,10 @@ function ProfileMonthSection({
           <ProfileSectionHeading mode={mode} onModeChange={onModeChange} />
         ) : null}
       </div>
-      <div className="container mx-auto px-4">
+      <div className="w-full">
         <HomeMobileEventRail
           events={events}
           desktopLayout="rail"
-          desktopBleed
           onCanScrollBackChange={setCanScrollBack}
           scrollToStartSignal={scrollToStartSignal}
         />

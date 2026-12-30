@@ -157,7 +157,8 @@ export function PlacePage({ actionMenuType }: PlacePageProps) {
   const canEdit = isAdmin || Boolean(isMember);
   const hasPastEvents = pastEvents.length > 0;
   const followButtonClassName = cn(
-    "font-space-grotesk rounded-xl py-6 text-base font-medium lg:text-lg",
+    "font-space-grotesk h-10 rounded-xl text-sm font-semibold",
+    !isFollowing && "bg-neon-teal text-black hover:bg-neon-teal-hover",
     isFollowing &&
       "border-transparent bg-neon-teal text-black hover:bg-neon-teal-hover hover:text-black active:text-black"
   );
@@ -191,7 +192,7 @@ export function PlacePage({ actionMenuType }: PlacePageProps) {
   );
 
   return (
-    <div className="min-h-screen bg-black pb-6 md:bg-background">
+    <div className="min-h-screen bg-black pb-6">
       {expandedImage && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xl"
@@ -363,13 +364,13 @@ export function PlacePage({ actionMenuType }: PlacePageProps) {
         </Button>
       </section>
 
-      <div className="container mx-auto hidden md:block">
+      <div className="container mx-auto hidden md:block md:pb-4 md:pt-8">
         <div>
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div className="flex gap-4">
+            <div className="flex min-w-0 items-center gap-6">
               <div
                 className={cn(
-                  "relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-2xl bg-muted shadow-sm md:h-32 md:w-32",
+                  "relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-2xl bg-muted shadow-sm md:h-28 md:w-28",
                   place.logoImageUrl && "cursor-pointer"
                 )}
                 onClick={() =>
@@ -386,7 +387,7 @@ export function PlacePage({ actionMenuType }: PlacePageProps) {
                     alt={place.name}
                     fill
                     className="object-cover"
-                    sizes="(min-width: 768px) 128px, 96px"
+                    sizes="(min-width: 768px) 112px, 96px"
                   />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center">
@@ -399,13 +400,31 @@ export function PlacePage({ actionMenuType }: PlacePageProps) {
                 )}
               </div>
 
-              <div className={"flex flex-col justify-center md:space-y-1"}>
-                <h1 className="font-space-grotesk text-3xl font-bold tracking-tight md:text-4xl">
+              <div className="min-w-0 flex-1 space-y-1">
+                <h1 className="font-space-grotesk text-2xl font-bold tracking-tight">
                   {place.name}
                 </h1>
-                <p className="text-base text-muted-foreground md:text-lg">
-                  @{place.slug}
-                </p>
+                <p className="text-sm text-muted-foreground">@{place.slug}</p>
+                <div className="flex gap-6 pt-2 text-xs text-muted-foreground">
+                  <span>
+                    <strong className="mr-1 text-sm font-semibold text-white">
+                      {place.events?.length ?? 0}
+                    </strong>{" "}
+                    Upcoming
+                  </span>
+                  <span>
+                    <strong className="mr-1 text-sm font-semibold text-white">
+                      {place.follows?.length ?? 0}
+                    </strong>{" "}
+                    Followers
+                  </span>
+                  <span>
+                    <strong className="mr-1 text-sm font-semibold text-white">
+                      {place.members?.length ?? 0}
+                    </strong>{" "}
+                    Members
+                  </span>
+                </div>
                 <CategoryPillList
                   categories={place.categories || []}
                   categoryLabelMap={(place as any).categoryLabels}
@@ -423,7 +442,7 @@ export function PlacePage({ actionMenuType }: PlacePageProps) {
                   followMutation.isPending || unfollowMutation.isPending
                 }
                 size="lg"
-                className={cn("min-w-[160px] !py-5", followButtonClassName)}
+                className={cn("min-w-[120px] px-5", followButtonClassName)}
               >
                 {isFollowing ? <>Following</> : <>Follow</>}
               </Button>
@@ -439,7 +458,7 @@ export function PlacePage({ actionMenuType }: PlacePageProps) {
           </div>
         </div>
 
-        <div className="mt-4">
+        <div className="mt-5 max-w-2xl text-sm">
           {place.description && (
             <div>
               <p className="whitespace-pre-wrap leading-normal">

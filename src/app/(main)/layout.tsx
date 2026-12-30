@@ -145,11 +145,11 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
       {/* Navigation Bar */}
       <header
         className={cn(
-          "sticky top-0 z-40 bg-transparent",
+          "sticky top-0 z-40 bg-black/90 backdrop-blur-xl",
           hasMounted && isSignedIn && "hidden md:block"
         )}
       >
-        <div className="mx-auto flex h-14 w-full max-w-[1800px] items-center px-4 md:h-20 md:px-6">
+        <div className="mx-auto flex h-14 w-full max-w-[1800px] items-center px-4 md:h-16 md:px-6">
           {/* Left Side - Logo */}
           <div className="flex items-center">
             <WigLogo

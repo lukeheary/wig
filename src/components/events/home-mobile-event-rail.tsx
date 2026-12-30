@@ -10,7 +10,13 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { format } from "date-fns";
-import { Megaphone, Calendar, ChevronLeft, ChevronRight, Star } from "lucide-react";
+import {
+  Megaphone,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Star,
+} from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { EventSocialOverlay } from "@/components/events/event-social-overlay";
 import { EventCardGrid } from "@/components/events/event-card-grid";
@@ -430,8 +436,11 @@ function HomeMiniEventCard({ event }: { event: EventCardItem }) {
 
           {event.promo || event.promoUrl ? (
             <div className="absolute left-3 top-3 z-10 flex max-w-[calc(100%-1.5rem)] items-center gap-1.5">
-              <span className="flex min-w-0 items-center gap-1.5 rounded-md bg-neon-teal shadow-[0_1px_6px_rgba(0,0,0,0.7)] px-2 py-1 text-[10px] font-medium leading-none text-black">
-                <Megaphone aria-label="Promotion" className="h-3.5 w-3.5 shrink-0 text-black" />
+              <span className="flex min-w-0 items-center gap-1.5 rounded-md bg-neon-teal px-2 py-1 text-[10px] font-medium leading-none text-black shadow-[0_1px_6px_rgba(0,0,0,0.7)]">
+                <Megaphone
+                  aria-label="Promotion"
+                  className="h-3.5 w-3.5 shrink-0 text-black"
+                />
                 <span className="truncate">{event.promo || "View Promo"}</span>
               </span>
             </div>
@@ -534,7 +543,7 @@ export function HomeMobileEventRail({
           scrollToStartSignal={isDesktop ? scrollToStartSignal : undefined}
         >
           {events.map((event) => (
-            <div key={event.id} className="w-[260px] shrink-0 self-stretch">
+            <div key={event.id} className="w-[232px] shrink-0 self-stretch">
               <EventCard event={event} />
             </div>
           ))}
