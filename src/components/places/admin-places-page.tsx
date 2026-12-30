@@ -53,8 +53,6 @@ export function AdminPlacesPage({ placeType }: AdminPlacesPageProps) {
 
   const createPlaceMutation = trpc.admin.createPlace.useMutation();
   const updatePlaceMutation = trpc.place.updatePlace.useMutation();
-  const replacePlaceScrapersMutation =
-    trpc.admin.replacePlaceScrapers.useMutation();
 
   const uploadPlaceLogo = async (placeId: string, file: File) => {
     const uploadFormData = new FormData();
@@ -86,6 +84,7 @@ export function AdminPlacesPage({ placeType }: AdminPlacesPageProps) {
 
       const createdPlace = await createPlaceMutation.mutateAsync({
         ...placeData,
+        scrapers,
         logoImageUrl: "",
         latitude: placeData.latitude ?? undefined,
         longitude: placeData.longitude ?? undefined,
@@ -111,35 +110,40 @@ export function AdminPlacesPage({ placeType }: AdminPlacesPageProps) {
         }
       }
 
-      let scraperWarning: string | null = null;
-      try {
-        await replacePlaceScrapersMutation.mutateAsync({
-          placeId: createdPlace.id,
-          scrapers,
-        });
-      } catch (error) {
-        scraperWarning =
-          error instanceof Error ? error.message : "Failed to save scraper";
-      }
+      const importWarnings = createdPlace.scraperImport
+        .filter((result) => result.status !== "success" || result.error)
+        .map(
+          (result) =>
+            `${result.scraper}: ${result.error || "Import incomplete"}`
+        );
+      const importedCount = createdPlace.scraperImport.reduce(
+        (total, result) => total + result.eventsAdded,
+        0
+      );
 
       const placeLabel = placeType === "venue" ? "Venue" : "Organizer";
       const warnings = [
         logoWarning && `logo upload failed: ${logoWarning}`,
-        scraperWarning && `scraper setup failed: ${scraperWarning}`,
+        ...importWarnings,
       ].filter(Boolean);
 
       toast({
-        title: "Success",
+        title: warnings.length > 0 ? "Created with warnings" : "Success",
         description:
           warnings.length > 0
             ? `${placeLabel} created, but ${warnings.join("; ")}`
-            : `${placeLabel} created successfully`,
+            : scrapers.length > 0
+              ? `${placeLabel} created and ${importedCount} ${importedCount === 1 ? "event" : "events"} imported`
+              : `${placeLabel} created successfully`,
       });
 
       setDeferredLogoFile(null);
       setViewMode("list");
       await utils.admin.listAllPlaces.invalidate({ type: placeType });
       await utils.admin.listScrapers.invalidate();
+      await utils.admin.listScraperLogs.invalidate();
+      await utils.event.invalidate();
+      await utils.place.invalidate();
     } catch (error) {
       setIsUploadingLogo(false);
       toast({
@@ -185,7 +189,6 @@ export function AdminPlacesPage({ placeType }: AdminPlacesPageProps) {
           isSubmitting={
             createPlaceMutation.isPending ||
             updatePlaceMutation.isPending ||
-            replacePlaceScrapersMutation.isPending ||
             isUploadingLogo
           }
         />

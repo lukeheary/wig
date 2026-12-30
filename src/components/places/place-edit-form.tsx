@@ -25,7 +25,8 @@ import {
 } from "@/components/venue-hours-editor";
 
 export type PlaceType = "venue" | "organizer";
-export type ScraperType = "dice" | "posh" | "ticketmaster" | "eventbrite" | "ra";
+export type ScraperType =
+  "dice" | "posh" | "ticketmaster" | "eventbrite" | "ra";
 
 export interface PlaceScraperFormData {
   id?: string;
@@ -622,6 +623,13 @@ export function PlaceEditForm({
               Add Additional Scraper
             </Button>
           </div>
+          {mode === "create" && (
+            <p className="text-sm text-muted-foreground">
+              Events will be imported automatically when you create this{" "}
+              {typeLabel.toLowerCase()}.
+            </p>
+          )}
+
           {scraperRows.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               No scrapers configured yet.
@@ -739,9 +747,18 @@ export function PlaceEditForm({
       <div className="flex gap-2">
         <Button type="submit" disabled={isSubmitting || !isFormValid}>
           {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {mode === "edit" ? "Update" : "Create"} {typeLabel}
+          {isSubmitting
+            ? mode === "create" && scraperRows.some((row) => row.scraper)
+              ? "Saving and importing events…"
+              : "Saving…"
+            : `${mode === "edit" ? "Update" : "Create"} ${typeLabel}`}
         </Button>
-        <Button type="button" variant="outline" onClick={onCancel}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onCancel}
+          disabled={isSubmitting}
+        >
           Cancel
         </Button>
       </div>

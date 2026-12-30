@@ -1,3 +1,5 @@
+import { runScraper } from "@/server/utils/run-scraper";
+import { runScraperBatch } from "@/server/utils/run-scraper-batch";
 import { EVENT_SOURCES } from "@/server/utils/event-source-visibility";
 import { z } from "zod";
 import { router, adminProcedure } from "../init";
@@ -423,6 +425,16 @@ export const adminRouter = router({
   createPlace: adminProcedure
     .input(
       z.object({
+        scrapers: z
+          .array(
+            placeScraperInputSchema.extend({
+              searchString: z
+                .string()
+                .trim()
+                .min(1, "Each scraper must include a search string"),
+            })
+          )
+          .default([]),
         type: placeTypeSchema,
         slug: z
           .string()
@@ -464,8 +476,29 @@ export const adminRouter = router({
         });
       }
 
-      const { categories, ...rest } = input;
-      const [place] = await ctx.db.insert(places).values(rest).returning();
+      const { categories, scrapers: scraperConfigs, ...rest } = input;
+      // Persist the place and its scraper setup together before importing.
+      const { place, savedScrapers } = await ctx.db.transaction(async (tx) => {
+        const [place] = await tx.insert(places).values(rest).returning();
+        const savedScrapers =
+          scraperConfigs.length > 0
+            ? await tx
+                .insert(scrapers)
+                .values(
+                  scraperConfigs.map((config) => ({
+                    placeId: place.id,
+                    scraper: config.scraper,
+                    searchString: config.searchString,
+                    classificationName:
+                      config.scraper === "ticketmaster"
+                        ? config.classificationName?.trim() || null
+                        : null,
+                  }))
+                )
+                .returning()
+            : [];
+        return { place, savedScrapers };
+      });
 
       if (categories.length > 0) {
         await setPlaceCategoryKeys(ctx.db, place.id, categories, {
@@ -501,7 +534,31 @@ export const adminRouter = router({
         },
       });
 
-      return created ? mapPlaceCategoryData(created) : place;
+      const scraperImport = await runScraperBatch(
+        savedScrapers.map((row) => ({ ...row, place })),
+        ctx.auth.userId,
+        {
+          run: runScraper,
+          log: (row, result, durationMs) =>
+            ctx.db.insert(scraperLogs).values({
+              scraperId: row.id,
+              placeId: row.placeId,
+              placeName: row.place.name,
+              scraper: row.scraper,
+              status: result.status,
+              eventsFound: result.eventsFound,
+              eventsAdded: result.eventsAdded,
+              durationMs,
+              error: result.error,
+              data: result.data,
+            }),
+        }
+      );
+
+      return {
+        ...(created ? mapPlaceCategoryData(created) : place),
+        scraperImport,
+      };
     }),
 
   addPlaceMember: adminProcedure
