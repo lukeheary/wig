@@ -6,19 +6,23 @@
     },
     {
       "path": "/api/cron/run-scrapers/dice",
-      "schedule": "0 2 * * *"
+      "schedule": "0 8,9,20,21 * * *"
     },
     {
       "path": "/api/cron/run-scrapers/posh",
-      "schedule": "10 2 * * *"
+      "schedule": "10 8,9,20,21 * * *"
     },
     {
       "path": "/api/cron/run-scrapers/ticketmaster",
-      "schedule": "20 2 * * *"
+      "schedule": "20 8,9,20,21 * * *"
     },
     {
       "path": "/api/cron/run-scrapers/eventbrite",
-      "schedule": "30 2 * * *"
+      "schedule": "30 8,9,20,21 * * *"
+    },
+    {
+      "path": "/api/cron/run-scrapers/ra",
+      "schedule": "40 8,9,20,21 * * *"
     },
     {
       "path": "/api/cron/event-reminders",

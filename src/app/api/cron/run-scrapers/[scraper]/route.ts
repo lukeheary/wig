@@ -4,11 +4,18 @@ import { scrapers, scraperLogs, users } from "@/server/db/schema";
 import { eq } from "drizzle-orm";
 import { rehostExistingScrapedEventImages } from "@/server/utils/scraped-event-images";
 import { runScraper } from "@/server/utils/run-scraper";
+import { isScraperRunHour } from "@/server/utils/scraper-schedule";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300; // 5 minutes
 
-const SCRAPER_TYPES = ["dice", "posh", "ticketmaster", "eventbrite"] as const;
+const SCRAPER_TYPES = [
+  "dice",
+  "posh",
+  "ticketmaster",
+  "eventbrite",
+  "ra",
+] as const;
 type ScraperType = (typeof SCRAPER_TYPES)[number];
 
 function isScraperType(value: string): value is ScraperType {
@@ -145,6 +152,20 @@ export async function GET(request: NextRequest, context: RouteContext) {
       { error: `Unknown scraper type: ${scraper}` },
       { status: 404 }
     );
+  }
+
+  // Manual authenticated calls still run immediately. Only scheduler requests
+  // need the local-hour gate for the alternate daylight-saving UTC slot.
+  if (
+    request.headers.get("user-agent")?.startsWith("vercel-cron/") &&
+    !isScraperRunHour()
+  ) {
+    return NextResponse.json({
+      ok: true,
+      skipped: true,
+      scraper,
+      reason: "Outside the 4 AM / 4 PM Eastern scraper window",
+    });
   }
 
   if (
